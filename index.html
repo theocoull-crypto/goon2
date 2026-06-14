@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+<title>STILL HERE</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- the stage gets shaken via transform -->
+  <div id="game">
+    <canvas id="scene"></canvas>
+    <canvas id="fx"></canvas>
+  </div>
+  <div id="crt"></div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div id="objective">FRAGMENTS 0 / 5</div>
+    <div id="bars">
+      <div class="bar"><span>LIGHT</span><i><b id="battery"></b></i></div>
+      <div class="bar"><span>RUN</span><i><b id="stamina"></b></i></div>
+      <div class="bar"><span>MIND</span><i><b id="sanity"></b></i></div>
+    </div>
+  </div>
+
+  <!-- the thing that talks to you -->
+  <div id="banner"></div>
+
+  <!-- ===== screens ===== -->
+  <div id="title" class="screen">
+    <h1 class="glitch" data-text="STILL HERE">STILL HERE</h1>
+    <p class="tag">something stayed behind when you closed your eyes.</p>
+    <button id="beginBtn">ENTER THE HOLLOW</button>
+    <p class="controls">WASD move · MOUSE look · SHIFT run · F flashlight · ESC pause</p>
+    <p class="warn">headphones on. lights off. alone.<br>
+       contains sudden sounds, flashing images, and jump scares.</p>
+  </div>
+
+  <div id="intro" class="screen hidden">
+    <div class="crawl">
+      <p>You do not remember falling asleep.</p>
+      <p>You do not remember this place — the wallpaper that breathes,
+         the doors that were not there before.</p>
+      <p>But it remembers <em>you</em>.</p>
+      <p>Gather the five fragments of yourself.<br>
+         Find the door. Do not let it touch you.</p>
+      <p class="date" id="introDate"></p>
+    </div>
+    <button id="enterBtn">I'M READY</button>
+  </div>
+
+  <div id="death" class="screen hidden">
+    <h1 class="dead glitch" data-text="IT FOUND YOU">IT FOUND YOU</h1>
+    <p class="tag">you were never going to leave.</p>
+    <button id="retryBtn">AGAIN</button>
+  </div>
+
+  <div id="win" class="screen hidden">
+    <h1>YOU STEP THROUGH THE DOOR</h1>
+    <p class="tag">…into the same room.<br>it was never the way out.<br>
+       <span class="small">it is still here. so are you.</span></p>
+    <button id="winBtn">TRY TO LEAVE AGAIN</button>
+  </div>
+
+  <div id="pause" class="screen hidden">
+    <h1>PAUSED</h1>
+    <p class="tag">it is waiting for you to come back.</p>
+    <button id="resumeBtn">RESUME</button>
+  </div>
+
+  <!-- modules loaded in dependency order (classic scripts so file:// works) -->
+  <script src="src/utils.js"></script>
+  <script src="src/audio.js"></script>
+  <script src="src/textures.js"></script>
+  <script src="src/level.js"></script>
+  <script src="src/raycaster.js"></script>
+  <script src="src/entity.js"></script>
+  <script src="src/director.js"></script>
+  <script src="src/input.js"></script>
+  <script src="src/game.js"></script>
+  <script src="src/main.js"></script>
+</body>
+</html>

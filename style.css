@@ -1,0 +1,125 @@
+/* ==========================================================================
+   STILL HERE — presentation layer. The game renders to canvas; this file is
+   the frame around it: the CRT grime, the trembling type, the dread screens.
+   ========================================================================== */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  width: 100%; height: 100%;
+  background: #000;
+  overflow: hidden;
+  font-family: "Courier New", Courier, monospace;
+  color: #c9c4bb;
+  cursor: default;
+  user-select: none;
+}
+
+#game { position: absolute; inset: 0; will-change: transform; }
+#scene, #fx { position: absolute; inset: 0; width: 100%; height: 100%; }
+#scene { image-rendering: pixelated; background: #000; }
+#fx { pointer-events: none; }
+
+/* static CRT layer: scanlines + tube vignette + faint curvature */
+#crt {
+  position: absolute; inset: 0; pointer-events: none; z-index: 3;
+  background:
+    repeating-linear-gradient(rgba(0,0,0,0) 0 2px, rgba(0,0,0,.28) 2px 3px);
+  box-shadow: inset 0 0 180px 40px rgba(0,0,0,.9);
+  mix-blend-mode: multiply;
+  animation: flickerCRT 6s infinite steps(60);
+}
+@keyframes flickerCRT { 0%,97%{opacity:1} 98%{opacity:.82} 99%{opacity:.92} 100%{opacity:1} }
+
+/* ---------------- HUD ---------------- */
+#hud {
+  position: absolute; inset: 0; z-index: 4; pointer-events: none;
+  transition: opacity .4s; opacity: 0;
+}
+#objective {
+  position: absolute; top: 18px; left: 0; right: 0; text-align: center;
+  letter-spacing: .35em; font-size: 13px; color: #8a857c;
+  text-shadow: 0 0 8px #000;
+}
+#bars { position: absolute; left: 20px; bottom: 18px; width: 168px; }
+.bar { display: flex; align-items: center; margin-top: 6px; font-size: 10px; letter-spacing: .2em; color: #6e6a62; }
+.bar span { width: 42px; }
+.bar i { flex: 1; height: 6px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); }
+.bar b { display: block; height: 100%; width: 100%; }
+#battery { background: #b9a23a; }
+#stamina { background: #6a7d8a; }
+#sanity  { background: #3a5a4a; transition: background .4s; }
+
+/* ---------------- the messages it leaves ---------------- */
+#banner {
+  position: absolute; top: 28%; left: 0; right: 0; z-index: 5;
+  text-align: center; pointer-events: none; opacity: 0;
+  transition: opacity .25s;
+  padding: 0 8%;
+}
+#banner.scrawl {
+  color: #9a2b2b; font-weight: bold; font-size: clamp(20px, 4vw, 44px);
+  letter-spacing: .18em;
+  text-shadow: 0 0 2px #000, 0 0 18px rgba(154,43,43,.7);
+  transform: rotate(-1.2deg);
+}
+#banner.fourth {
+  color: #e6e2da; font-style: italic; font-size: clamp(16px, 2.6vw, 30px);
+  letter-spacing: .06em;
+  text-shadow: 0 0 10px rgba(255,255,255,.55), 0 0 30px rgba(255,255,255,.25);
+}
+
+/* ---------------- full-screen screens ---------------- */
+.screen {
+  position: absolute; inset: 0; z-index: 10;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 22px; text-align: center; padding: 6vh 8vw;
+  background: radial-gradient(circle at 50% 45%, rgba(8,6,8,.86), rgba(0,0,0,.97));
+}
+.screen.hidden { display: none; }
+
+.screen h1 {
+  font-size: clamp(38px, 9vw, 110px); letter-spacing: .12em; font-weight: 900;
+  color: #d8d2c8;
+}
+.screen .tag { color: #8a857c; font-size: clamp(14px, 2.4vw, 20px); line-height: 1.7; }
+.screen .tag .small { color: #5e5a52; font-size: .8em; }
+.controls { color: #5e5a52; font-size: 12px; letter-spacing: .18em; }
+.warn { color: #6e3a3a; font-size: 12px; letter-spacing: .12em; line-height: 1.7; margin-top: 6px; }
+
+.dead { color: #8e1c1c !important; text-shadow: 0 0 22px rgba(142,28,28,.7); }
+
+button {
+  font-family: inherit; font-size: 16px; letter-spacing: .25em;
+  color: #d8d2c8; background: transparent;
+  border: 1px solid #4a463f; padding: 14px 34px; cursor: pointer;
+  transition: all .25s; text-transform: uppercase;
+}
+button:hover {
+  color: #fff; border-color: #9a2b2b; letter-spacing: .35em;
+  box-shadow: 0 0 24px rgba(154,43,43,.45) inset, 0 0 18px rgba(154,43,43,.3);
+}
+
+/* intro text crawl */
+.crawl { max-width: 720px; }
+.crawl p { color: #b7b2a8; font-size: clamp(15px, 2.4vw, 21px); line-height: 1.9; margin: 14px 0; }
+.crawl em { color: #c98a8a; font-style: italic; }
+.crawl .date { color: #5e5a52; font-size: 13px; letter-spacing: .2em; margin-top: 26px; }
+
+/* glitchy title type */
+.glitch { position: relative; }
+.glitch::before, .glitch::after {
+  content: attr(data-text); position: absolute; inset: 0;
+  clip-path: inset(0 0 0 0);
+}
+.glitch::before { color: #6a1414; transform: translate(-2px,0); animation: gA 2.6s infinite linear alternate; }
+.glitch::after  { color: #14506a; transform: translate(2px,0);  animation: gB 3.1s infinite linear alternate; }
+@keyframes gA {
+  0%{clip-path:inset(0 0 86% 0)} 20%{clip-path:inset(40% 0 40% 0)}
+  40%{clip-path:inset(80% 0 4% 0)} 60%{clip-path:inset(10% 0 70% 0)}
+  80%{clip-path:inset(55% 0 20% 0)} 100%{clip-path:inset(30% 0 50% 0)}
+}
+@keyframes gB {
+  0%{clip-path:inset(70% 0 10% 0)} 25%{clip-path:inset(10% 0 78% 0)}
+  50%{clip-path:inset(46% 0 36% 0)} 75%{clip-path:inset(86% 0 2% 0)}
+  100%{clip-path:inset(20% 0 60% 0)}
+}
