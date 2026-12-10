@@ -1,2 +1,4 @@
 build/
 android/evilify.keystore
+__pycache__/
+*.idsig
