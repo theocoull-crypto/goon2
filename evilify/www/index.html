@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="theme-color" content="#121212" />
+<title>Evilify</title>
+<link rel="icon" href="art/logo.png" />
+<link rel="stylesheet" href="app.css" />
+</head>
+<body>
+  <main id="views">
+    <section id="view-home" class="view active">
+      <header class="top">
+        <img src="art/logo.png" class="brand-logo" alt="" />
+        <h1 id="greeting">Good evening. Unfortunately.</h1>
+        <button class="icon-btn" id="wrappedBtn" aria-label="Wrapped">&#9733;</button>
+      </header>
+      <div class="chips">
+        <button class="chip on">Music (allegedly)</button>
+        <button class="chip" data-evil="Podcasts are coming soon. They are just us breathing.">Podcasts</button>
+        <button class="chip" data-evil="Audiobooks are disabled. Reading builds character and we oppose that.">Audiobooks</button>
+      </div>
+      <div class="quick" id="quickGrid"></div>
+      <h2>Made For You (Against Your Will)</h2>
+      <div class="shelf" id="shelfMade"></div>
+      <h2>Recently Regretted</h2>
+      <div class="shelf" id="shelfRecent"></div>
+      <div class="premium-card">
+        <img src="art/logo.png" alt="" />
+        <div>
+          <b>Try Evilify Premium</b>
+          <p>Ad-free listening. (Not really.) Only 1 soul / month.</p>
+        </div>
+        <button id="premiumBtn" class="pill red">Upgrade</button>
+      </div>
+    </section>
+
+    <section id="view-search" class="view">
+      <header class="top"><h1>Search</h1></header>
+      <input id="searchInput" type="search" placeholder="What do you want to regret?" autocomplete="off" />
+      <div id="searchResults"></div>
+    </section>
+
+    <section id="view-library" class="view">
+      <header class="top"><h1>Your Library</h1></header>
+      <div class="playlist-head">
+        <div class="liked-art">&#9829;</div>
+        <div><b>Liked Songs</b><p id="likedCount">0 songs</p></div>
+      </div>
+      <div id="likedList" class="tracklist"></div>
+      <div class="playlist-head">
+        <img src="art/oh_my_god.png" alt="" />
+        <div><b>Songs That Should Not Exist</b><p>Evilify &middot; every song we have, sadly</p></div>
+        <button class="play-fab" id="playAllBtn" aria-label="Play all">&#9654;</button>
+      </div>
+      <div id="allList" class="tracklist"></div>
+    </section>
+  </main>
+
+  <!-- mini player -->
+  <div id="mini" class="hidden">
+    <img id="miniArt" alt="" />
+    <div class="mini-meta"><b id="miniTitle"></b><span id="miniArtist"></span></div>
+    <button class="icon-btn heart" id="miniHeart" aria-label="Like">&#9825;</button>
+    <button class="icon-btn" id="miniPlay" aria-label="Play">&#9654;</button>
+    <div class="mini-bar"><i id="miniProgress"></i></div>
+  </div>
+
+  <nav id="tabs">
+    <button data-view="home" class="on"><span>&#8962;</span>Home</button>
+    <button data-view="search"><span>&#9906;</span>Search</button>
+    <button data-view="library"><span>&#9776;</span>Your Library</button>
+  </nav>
+
+  <!-- full player -->
+  <div id="player" class="sheet">
+    <div class="player-top">
+      <button class="icon-btn" id="closePlayer" aria-label="Close">&#8964;</button>
+      <div class="from"><small>PLAYING FROM</small><b id="playingFrom">Songs That Should Not Exist</b></div>
+      <button class="icon-btn" id="lyricsBtn" aria-label="Lyrics">&#9835;</button>
+    </div>
+    <img id="bigArt" alt="" />
+    <div class="ad-badge hidden" id="adBadge">ADVERTISEMENT &middot; you cannot skip this</div>
+    <div class="big-meta">
+      <div><h2 id="bigTitle"></h2><p id="bigArtist"></p></div>
+      <button class="icon-btn heart big" id="bigHeart" aria-label="Like">&#9825;</button>
+    </div>
+    <input type="range" id="seek" min="0" max="1000" value="0" />
+    <div class="times"><span id="tCur">0:00</span><span id="tDur">0:00</span></div>
+    <div class="controls">
+      <button class="icon-btn" id="shuffleBtn" aria-label="Shuffle">&#8644;</button>
+      <button class="icon-btn" id="prevBtn" aria-label="Previous">&#9198;</button>
+      <button class="play-big" id="playBtn" aria-label="Play">&#9654;</button>
+      <button class="icon-btn" id="nextBtn" aria-label="Next">&#9197;</button>
+      <button class="icon-btn" id="repeatBtn" aria-label="Repeat">&#8635;</button>
+    </div>
+    <div id="lyrics" class="hidden"></div>
+  </div>
+
+  <!-- modal + toast -->
+  <div id="modal" class="hidden"><div class="modal-card" id="modalCard"></div></div>
+  <div id="toast"></div>
+
+  <audio id="audio" preload="auto"></audio>
+  <script src="songs.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
