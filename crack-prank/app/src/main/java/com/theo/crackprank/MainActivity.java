@@ -21,11 +21,9 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.Toast;
 
-import java.util.Random;
-
 /**
  * Looks like the home screen (shows the real wallpaper, or a screenshot of the
- * home screen you pick). Pressing a volume key "cracks" the screen.
+ * home screen you pick). Pressing a volume key makes the fold crease "fail".
  *
  * Long-press   -> pick a home-screen screenshot for the current screen
  *                 (folded and unfolded are remembered separately).
@@ -42,7 +40,6 @@ public class MainActivity extends Activity {
     private CrackSound sound;
     private Vibrator vibrator;
     private SharedPreferences prefs;
-    private final Random random = new Random();
     private String pendingPickKey;
 
     @Override
@@ -185,15 +182,10 @@ public class MainActivity extends Activity {
     }
 
     private void crack() {
-        // Impact somewhere believable: away from the very edges.
-        float nx = 0.15f + random.nextFloat() * 0.7f;
-        float ny = 0.15f + random.nextFloat() * 0.7f;
-        crackView.addCrack(nx, ny, random.nextLong());
+        crackView.addCrack();
         sound.play();
         if (vibrator != null && vibrator.hasVibrator()) {
-            vibrator.vibrate(VibrationEffect.createWaveform(
-                    new long[]{0, 35, 25, 60, 20, 25},
-                    new int[]{0, 255, 0, 200, 0, 120}, -1));
+            vibrator.vibrate(VibrationEffect.createOneShot(18, 180));
         }
     }
 
