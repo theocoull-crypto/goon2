@@ -1,26 +1,33 @@
-# Crack Prank (Android)
+# Crack Prank (Android, made for Pixel Fold)
 
-Looks like your home screen. Press a volume button and the fold "fails", like the
-viral foldable crease-crack photos: a thin line appears down the hinge and a glowing
-cyan line of dead pixels shoots from the crease to the edge (with a tiny snap + buzz).
-
-Each press makes it worse: 1) cyan line, 2) a second line on the other side,
-3) a black dead-pixel patch spreading out from the crease, 4+) more coloured lines.
+Fakes the foldable crease failure from the viral photos: a stuck-pixel line shoots from
+the hinge to the edge of the inner screen, with a faint line running down the crease.
+It's drawn on an invisible overlay above everything, so it stays there while you use the
+phone normally: home screen, apps, status bar and lock screen. Touches go straight through.
 
 ![preview](preview.png)
 
-## Install
-1. Download `CrackPrank.apk` on the phone and open it (allow "Install unknown apps" for your browser/Files when asked).
-2. Open **Crack**.
+Each tap of a volume key makes it worse:
+1. cyan stuck-pixel line from the crease to the edge, crease line below it, dark spot where they meet
+2. crease line runs the full height, and a second (white) line appears on the other side
+3. a black dead-pixel area spreads from the crease
+4. and on: more lines (cyan, white, green, magenta)
 
-## Use
-- **Background:** by default the app shows your real wallpaper. To make it look exactly like
-  your home screen (icons and all), screenshot your home screen, open the app, **long-press**,
-  and pick that screenshot. Do this once folded and once unfolded — the Pixel Fold's outer and
-  inner screens each remember their own screenshot and swap automatically.
-- **Volume up/down:** break the screen a bit more (the volume slider never appears).
-- **Double-tap:** repair the screen.
-- **Back / swipe up:** exit.
+It's pinned to the physical panel (rotating the phone doesn't move it) and it only shows on
+the inner screen: fold the phone and the cover screen looks fine, open it and it's still broken.
+
+## Install & setup (once)
+1. Download `CrackPrank.apk` on the phone and install it (allow "Install unknown apps").
+2. Open **Crack** and tap **Open app info** → ⋮ (top right) → **Allow restricted settings**.
+   (Android blocks accessibility for sideloaded apps until you do this.)
+3. Tap **Open accessibility settings** → Downloaded apps → **Crack** → turn it on.
+
+## Controls
+- **Tap volume up/down:** break it more (the volume slider never shows up)
+- **Hold volume down ~1 s:** repair
+- **Hold volume up ~1 s:** disarm (volume keys work normally); re-arm in the app
+- The app also has a **Repair now** button, an optional faint snap sound, and a
+  no-setup "fake home screen" mode that only works inside the app.
 
 ## Build
 `./gradlew assembleRelease` (needs the Android SDK; the GitHub Action builds it too).

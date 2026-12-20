@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Crack</string>
+    <string name="service_desc">Draws a fake broken-fold-screen effect on top of the screen when you press the volume keys. Hold volume down to repair, hold volume up to disarm.</string>
 </resources>

@@ -8,8 +8,6 @@ import android.graphics.Bitmap;
 import android.graphics.ImageDecoder;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.VibrationEffect;
-import android.os.Vibrator;
 import android.view.GestureDetector;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -38,7 +36,6 @@ public class MainActivity extends Activity {
     private ImageView background;
     private CrackView crackView;
     private CrackSound sound;
-    private Vibrator vibrator;
     private SharedPreferences prefs;
     private String pendingPickKey;
 
@@ -49,7 +46,6 @@ public class MainActivity extends Activity {
         getWindow().setDecorFitsSystemWindows(false);
 
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        vibrator = getSystemService(Vibrator.class);
         sound = new CrackSound();
 
         FrameLayout root = new FrameLayout(this);
@@ -73,7 +69,7 @@ public class MainActivity extends Activity {
         if (!prefs.getBoolean("hinted", false)) {
             prefs.edit().putBoolean("hinted", true).apply();
             Toast.makeText(this,
-                    "Press volume to crack. Long-press to set a home-screen screenshot. Double-tap to repair.",
+                    "Press volume to break the screen. Long-press to set a home-screen screenshot. Double-tap to repair.",
                     Toast.LENGTH_LONG).show();
         }
     }
@@ -183,10 +179,7 @@ public class MainActivity extends Activity {
 
     private void crack() {
         crackView.addCrack();
-        sound.play();
-        if (vibrator != null && vibrator.hasVibrator()) {
-            vibrator.vibrate(VibrationEffect.createOneShot(18, 180));
-        }
+        if (prefs.getBoolean("sound", false)) sound.play();
     }
 
     @Override

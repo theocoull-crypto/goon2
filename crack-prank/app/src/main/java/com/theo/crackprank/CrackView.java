@@ -5,7 +5,10 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.hardware.display.DisplayManager;
 import android.os.SystemClock;
+import android.view.Display;
+import android.view.Surface;
 import android.view.View;
 
 import java.util.ArrayList;
@@ -13,87 +16,108 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * Foldable "crease failure" effect: a thin line appears down the fold, and
- * glowing lines of dead pixels shoot out from the crease to the screen edge.
- * Later presses add more lines, then a black dead-pixel patch spreading from
- * the crease.
+ * Foldable "crease failure": a faint line along the hinge and hard-edged lines
+ * of stuck pixels running from the crease to the edge of the panel, like the
+ * real thing looks in person (sharp pixel rows, no soft glow - the glow in
+ * photos is camera bloom).
  *
- * Everything is drawn in "fold space": x runs across the fold (the long side),
- * y runs along it. In portrait the canvas is rotated so the fold stays across
- * the long side, which is where the hinge is on a book-style foldable.
+ * The damage is pinned to the physical panel: it is drawn in the display's
+ * natural orientation and rotated with the screen, so turning the phone does
+ * not move it. With innerOnly set it only shows on a large (unfolded) screen,
+ * so folding the phone shut "hides" it on the cover screen, like real damage
+ * to the inner panel would.
  */
-final class CrackView extends View {
+final class CrackView extends View implements DisplayManager.DisplayListener {
 
-    private static final long GROW_MS = 110;
-    private static final long FLICKER_MS = 420;
-
-    private static final int[] BAR_COLORS = {
-            Color.rgb(90, 230, 255),   // cyan, the classic one
-            Color.rgb(235, 245, 255),  // white
-            Color.rgb(120, 255, 170),  // green
-            Color.rgb(255, 110, 230),  // magenta
-    };
-
+    private static final long FLICKER_MS = 380;
     private static final int BAR = 0, DEAD = 1;
+
+    // Pixel-row patterns, top to bottom: {colour, rows}.
+    private static final int[][] CYAN = {
+            {Color.argb(120, 50, 120, 215), 1},
+            {Color.argb(255, 120, 222, 255), 2},
+            {Color.argb(255, 236, 250, 255), 2},
+            {Color.argb(255, 135, 232, 255), 2},
+            {Color.argb(110, 50, 115, 210), 1}};
+    private static final int[][] WHITE = {
+            {Color.argb(140, 190, 195, 255), 1},
+            {Color.argb(255, 250, 250, 255), 2},
+            {Color.argb(220, 205, 212, 255), 1}};
+    private static final int[][] GREEN = {
+            {Color.argb(130, 40, 170, 90), 1},
+            {Color.argb(255, 140, 255, 175), 2},
+            {Color.argb(120, 40, 170, 90), 1}};
+    private static final int[][] MAGENTA = {
+            {Color.argb(130, 170, 40, 160), 1},
+            {Color.argb(255, 255, 130, 235), 2},
+            {Color.argb(120, 170, 40, 160), 1}};
+    private static final int[][] THIN = {
+            {Color.argb(230, 200, 235, 255), 1}};
+    private static final int[][][] RANDOM_PATTERNS = {CYAN, CYAN, WHITE, GREEN, MAGENTA, THIN};
 
     private static final class Event {
         int type;
-        boolean right;      // which side of the crease
-        float ny;           // position along the fold, 0..1
-        float thickness;    // dp
-        int color;
-        boolean doubled;    // faint second line beside the main one
-        float reach;        // 0..1 of the half-width (1 = to the edge)
+        boolean right;
+        float ny;
+        int[][] rows;
+        float reach = 1f;
         long seed;
         long start;
     }
 
+    /** Only draw on the big inner screen (hide when folded). */
+    boolean innerOnly;
+
     private final List<Event> events = new ArrayList<>();
     private final Random random = new Random();
-    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint rect = new Paint();          // no AA: crisp pixel rows
+    private final Paint blob = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
     private final float dp;
+    private final int unit;
+    private float creaseFrom = -1, creaseTo = -1;    // along the fold, 0..1
+    private long creaseStart;
 
     CrackView(Context ctx) {
         super(ctx);
         dp = ctx.getResources().getDisplayMetrics().density;
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeCap(Paint.Cap.BUTT);
-        fill.setStyle(Paint.Style.FILL);
+        unit = Math.max(1, Math.round(dp / 2f));
+        rect.setStyle(Paint.Style.FILL);
+        blob.setStyle(Paint.Style.FILL);
     }
 
-    /** One volume press. The damage escalates with each press. */
+    boolean hasDamage() { return !events.isEmpty(); }
+
+    /** One trigger. The damage escalates with each one. */
     void addCrack() {
         int n = events.size();
         Event e = new Event();
         e.start = SystemClock.uptimeMillis();
         e.seed = random.nextLong();
         e.type = BAR;
-        e.reach = 1f;
         if (n == 0) {
-            e.right = true;
-            e.ny = 0.55f + random.nextFloat() * 0.15f;
-            e.color = BAR_COLORS[0];
-            e.thickness = 3.2f;
-            e.doubled = false;
+            e.right = random.nextFloat() < 0.8f;
+            e.ny = 0.55f + random.nextFloat() * 0.17f;
+            e.rows = CYAN;
+            // crease line runs from the junction down to the edge
+            creaseFrom = e.ny;
+            creaseTo = 1f;
+            creaseStart = e.start;
         } else if (n == 1) {
-            e.right = false;
+            creaseFrom = 0f;
+            creaseTo = 1f;
+            e.right = !events.get(0).right;
             e.ny = 0.25f + random.nextFloat() * 0.2f;
-            e.color = BAR_COLORS[random.nextBoolean() ? 0 : 1];
-            e.thickness = 2.6f;
-            e.doubled = true;
+            e.rows = WHITE;
         } else if (n == 2) {
             e.type = DEAD;
             e.right = !events.get(0).right;
             e.reach = 0.55f + random.nextFloat() * 0.4f;
         } else {
             e.right = random.nextBoolean();
-            e.ny = 0.08f + random.nextFloat() * 0.84f;
-            e.color = BAR_COLORS[random.nextInt(BAR_COLORS.length)];
-            e.thickness = 1.6f + random.nextFloat() * 2.4f;
-            e.doubled = random.nextFloat() < 0.35f;
-            e.reach = random.nextFloat() < 0.75f ? 1f : 0.4f + random.nextFloat() * 0.5f;
+            e.ny = 0.06f + random.nextFloat() * 0.88f;
+            e.rows = RANDOM_PATTERNS[random.nextInt(RANDOM_PATTERNS.length)];
+            e.reach = random.nextFloat() < 0.8f ? 1f : 0.35f + random.nextFloat() * 0.5f;
         }
         events.add(e);
         invalidate();
@@ -101,114 +125,127 @@ final class CrackView extends View {
 
     void clear() {
         events.clear();
+        creaseFrom = creaseTo = -1;
         invalidate();
+    }
+
+    // Redraw when the display rotates 180 degrees (no size change happens then).
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        getContext().getSystemService(DisplayManager.class).registerDisplayListener(this, null);
+    }
+    @Override protected void onDetachedFromWindow() {
+        getContext().getSystemService(DisplayManager.class).unregisterDisplayListener(this);
+        super.onDetachedFromWindow();
+    }
+    @Override public void onDisplayChanged(int id) { invalidate(); }
+    @Override public void onDisplayAdded(int id) { }
+    @Override public void onDisplayRemoved(int id) { }
+
+    private static boolean visible(long now, long start) {
+        long age = now - start;
+        if (age >= FLICKER_MS) return true;
+        return (age / 55) % 3 != 1; // a couple of quick drop-outs as it "fails"
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
         if (events.isEmpty()) return;
         int vw = getWidth(), vh = getHeight();
+        if (vw == 0 || vh == 0) return;
+        if (innerOnly && Math.min(vw, vh) / dp < 600) return;
+
+        // 1) undo the screen rotation, so we draw on the physical panel
+        Display d = getDisplay();
+        int rot = d == null ? Surface.ROTATION_0 : d.getRotation();
+        boolean swapped = rot == Surface.ROTATION_90 || rot == Surface.ROTATION_270;
+        float natW = swapped ? vh : vw, natH = swapped ? vw : vh;
         canvas.save();
-        float W, H;
-        if (vw >= vh) {
-            W = vw; H = vh;
-        } else {
-            // portrait: rotate so the fold crosses the long side
-            canvas.translate(vw, 0);
+        switch (rot) {
+            case Surface.ROTATION_90:  canvas.translate(0, natW);    canvas.rotate(-90); break;
+            case Surface.ROTATION_180: canvas.translate(natW, natH); canvas.rotate(180); break;
+            case Surface.ROTATION_270: canvas.translate(natH, 0);    canvas.rotate(90);  break;
+            default: break;
+        }
+        // 2) fold space: the hinge crosses the long side of the panel
+        float W = natW, H = natH;
+        if (natW < natH) {
+            canvas.translate(natW, 0);
             canvas.rotate(90);
-            W = vh; H = vw;
+            W = natH; H = natW;
         }
-        float fx = W / 2f;
+        int fx = Math.round(W / 2f);
         long now = SystemClock.uptimeMillis();
-
-        // Dead-pixel patches go underneath the lines.
-        for (Event e : events) {
-            if (e.type == DEAD) drawDead(canvas, e, fx, W, H, now);
-        }
-
-        drawCrease(canvas, fx, H, now);
+        boolean animating = false;
 
         for (Event e : events) {
-            if (e.type == BAR) drawBar(canvas, e, fx, W, H, now);
+            if (e.type != DEAD) continue;
+            if (now - e.start < FLICKER_MS) animating = true;
+            if (visible(now, e.start)) drawDead(canvas, e, fx, W, H);
         }
 
-        // A small dark damage spot where the first line meets the crease.
+        if (creaseTo > creaseFrom && visible(now, creaseStart)) {
+            rect.setColor(Color.argb(205, 205, 225, 245));
+            canvas.drawRect(fx, Math.round(creaseFrom * H), fx + unit, Math.round(creaseTo * H), rect);
+        }
+
+        for (Event e : events) {
+            if (e.type != BAR) continue;
+            if (now - e.start < FLICKER_MS) animating = true;
+            if (visible(now, e.start)) drawBar(canvas, e, fx, W, H);
+        }
+
         Event first = events.get(0);
-        if (first.type == BAR) {
-            float y = first.ny * H;
-            Random r = new Random(first.seed);
-            fill.setColor(Color.argb(200, 5, 5, 10));
-            canvas.drawOval(fx - 2.5f * dp, y - (4 + r.nextFloat() * 5) * dp,
-                    fx + 2.5f * dp, y + (4 + r.nextFloat() * 5) * dp, fill);
-        }
+        if (first.type == BAR && visible(now, first.start)) drawJunction(canvas, first, fx, H);
 
         canvas.restore();
-
-        // Keep the lines subtly shimmering, like a real failing panel.
-        postInvalidateDelayed(45);
+        if (animating) postInvalidateOnAnimation();
     }
 
-    private float flicker(long now, long start, long seed) {
-        long age = now - start;
-        Random r = new Random(seed ^ (now / 35));
-        if (age < FLICKER_MS) return r.nextFloat() < 0.35f ? 0.15f : 0.6f + r.nextFloat() * 0.4f;
-        return 0.88f + r.nextFloat() * 0.12f;
-    }
-
-    private void drawCrease(Canvas c, float fx, float H, long now) {
-        long start = events.get(0).start;
-        float a = flicker(now, start, 99);
-        // faint dark shadow, then a thin light line, exactly on the hinge
-        paint.setStrokeWidth(2.2f * dp);
-        paint.setColor(Color.argb((int) (90 * a), 0, 0, 0));
-        c.drawLine(fx + 1.2f * dp, 0, fx + 1.2f * dp, H, paint);
-        paint.setStrokeWidth(1.1f * dp);
-        paint.setColor(Color.argb((int) (190 * a), 225, 228, 235));
-        c.drawLine(fx, 0, fx, H, paint);
-    }
-
-    private void drawBar(Canvas c, Event e, float fx, float W, float H, long now) {
-        long age = now - e.start;
-        float grow = Math.min(1f, age / (float) GROW_MS);
-        float a = flicker(now, e.start, e.seed);
-        float y = e.ny * H;
-        float len = (W / 2f) * e.reach * grow;
-        float x2 = e.right ? fx + len : fx - len;
-        int r = Color.red(e.color), g = Color.green(e.color), b = Color.blue(e.color);
-        float t = e.thickness * dp;
-
-        // glow layers, widest and faintest first
-        float[] widths = {t * 5.5f, t * 3.2f, t * 1.8f};
-        int[] alphas = {22, 45, 110};
-        for (int i = 0; i < widths.length; i++) {
-            paint.setStrokeWidth(widths[i]);
-            paint.setColor(Color.argb((int) (alphas[i] * a), r, g, b));
-            c.drawLine(fx, y, x2, y, paint);
+    private void drawBar(Canvas c, Event e, int fx, float W, float H) {
+        int total = 0;
+        for (int[] row : e.rows) total += row[1] * unit;
+        int y = Math.round(e.ny * H - total / 2f);
+        int half = Math.round(W / 2f);
+        int x1, x2;
+        if (e.right) {
+            x1 = fx + unit;
+            x2 = e.reach >= 1f ? Math.round(W) : fx + Math.round(half * e.reach);
+        } else {
+            x1 = e.reach >= 1f ? 0 : fx - Math.round(half * e.reach);
+            x2 = fx;
         }
-        // hot, nearly white core
-        paint.setStrokeWidth(t * 0.75f);
-        paint.setColor(Color.argb((int) (255 * a),
-                (r + 255 * 2) / 3, (g + 255 * 2) / 3, (b + 255 * 2) / 3));
-        c.drawLine(fx, y, x2, y, paint);
-
-        if (e.doubled) {
-            float off = t * 2.4f;
-            paint.setStrokeWidth(Math.max(1f, t * 0.35f));
-            paint.setColor(Color.argb((int) (150 * a), r, g, b));
-            c.drawLine(fx, y + off, x2, y + off, paint);
+        for (int[] row : e.rows) {
+            int h = row[1] * unit;
+            rect.setColor(row[0]);
+            c.drawRect(x1, y, x2, y + h, rect);
+            y += h;
         }
     }
 
-    private void drawDead(Canvas c, Event e, float fx, float W, float H, long now) {
-        long age = now - e.start;
-        float grow = Math.min(1f, age / 900f); // spreads out slowly
-        grow = 1 - (1 - grow) * (1 - grow);
-        float a = age < FLICKER_MS ? flicker(now, e.start, e.seed) : 1f;
+    private void drawJunction(Canvas c, Event e, int fx, float H) {
         Random r = new Random(e.seed);
-        float maxW = (W / 2f) * e.reach * grow;
-        float dir = e.right ? 1 : -1;
+        float cy = e.ny * H;
+        float hw = (2f + r.nextFloat() * 1.5f) * dp;
+        float hh = (5f + r.nextFloat() * 7f) * dp;
+        path.reset();
+        int pts = 10;
+        for (int i = 0; i < pts; i++) {
+            double a = i * Math.PI * 2 / pts;
+            float k = 0.7f + r.nextFloat() * 0.3f;
+            float px = fx + (float) Math.cos(a) * hw * k;
+            float py = cy + (float) Math.sin(a) * hh * k;
+            if (i == 0) path.moveTo(px, py); else path.lineTo(px, py);
+        }
+        path.close();
+        blob.setColor(Color.argb(235, 6, 6, 10));
+        c.drawPath(path, blob);
+    }
 
-        // soft, wavy outer edge running the full length of the fold
+    private void drawDead(Canvas c, Event e, int fx, float W, float H) {
+        Random r = new Random(e.seed);
+        float maxW = (W / 2f) * e.reach;
+        float dir = e.right ? 1 : -1;
         path.reset();
         path.moveTo(fx, 0);
         int steps = 9;
@@ -225,7 +262,7 @@ final class CrackView extends View {
         path.lineTo(xs[steps], H);
         path.lineTo(fx, H);
         path.close();
-        fill.setColor(Color.argb((int) (250 * a), 2, 2, 4));
-        c.drawPath(path, fill);
+        blob.setColor(Color.BLACK);
+        c.drawPath(path, blob);
     }
 }
