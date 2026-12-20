@@ -60,6 +60,7 @@ public class MainActivity extends Activity {
             @Override public boolean onDown(MotionEvent e) { return true; }
             @Override public boolean onDoubleTap(MotionEvent e) {
                 crackView.clear();
+                Overlays.repair();
                 return true;
             }
             @Override public void onLongPress(MotionEvent e) { pickScreenshot(); }
@@ -77,8 +78,15 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        Overlays.forceShow(true);
         hideSystemBars();
         loadBackground();
+    }
+
+    @Override
+    protected void onPause() {
+        Overlays.forceShow(false);
+        super.onPause();
     }
 
     @Override
@@ -178,6 +186,7 @@ public class MainActivity extends Activity {
     }
 
     private void crack() {
+        if (Overlays.crack()) return;
         crackView.addCrack();
         if (prefs.getBoolean("sound", false)) sound.play();
     }

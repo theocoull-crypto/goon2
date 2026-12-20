@@ -51,8 +51,7 @@ public class LockScreenActivity extends Activity {
             }
             @Override public boolean onDoubleTap(MotionEvent e) {
                 crack.clear();
-                CrackService s = CrackService.instance;
-                if (s != null) s.repair();
+                Overlays.repair();
                 return true;
             }
         });
@@ -64,14 +63,12 @@ public class LockScreenActivity extends Activity {
         super.onResume();
         hideBars();
         // let the overlay show on this screen even when folded
-        CrackService s = CrackService.instance;
-        if (s != null) s.setForceShow(true);
+        Overlays.forceShow(true);
     }
 
     @Override
     protected void onPause() {
-        CrackService s = CrackService.instance;
-        if (s != null) s.setForceShow(false);
+        Overlays.forceShow(false);
         super.onPause();
     }
 
@@ -89,11 +86,11 @@ public class LockScreenActivity extends Activity {
         }
     }
 
-    // Only reached when the overlay service is off (it swallows the keys otherwise).
+    // If an overlay is running it shows the damage; otherwise this screen draws it.
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
-            if (event.getRepeatCount() == 0) {
+            if (event.getRepeatCount() == 0 && !Overlays.crack()) {
                 crack.addCrack();
                 if (prefs.getBoolean("sound", false)) sound.play();
             }
