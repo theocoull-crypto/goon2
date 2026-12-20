@@ -14,8 +14,10 @@ import android.widget.FrameLayout;
 /**
  * Full-screen Duo-style lock screen with the crease damage on top.
  *
+ * This is what the app opens to.
  * Tap        -> next wallpaper style
  * Double-tap -> repair
+ * Long-press -> settings
  * Volume     -> break it more (handled by the overlay service if it's on,
  *               otherwise by this screen)
  */
@@ -49,6 +51,9 @@ public class LockScreenActivity extends Activity {
                 prefs.edit().putInt("lockStyle", lock.getStyle()).apply();
                 return true;
             }
+            @Override public void onLongPress(MotionEvent e) {
+                startActivity(new android.content.Intent(LockScreenActivity.this, SetupActivity.class));
+            }
             @Override public boolean onDoubleTap(MotionEvent e) {
                 crack.clear();
                 Overlays.repair();
@@ -56,19 +61,28 @@ public class LockScreenActivity extends Activity {
             }
         });
         crack.setOnTouchListener((v, ev) -> g.onTouchEvent(ev));
+
+        if (!prefs.getBoolean("lockHinted", false)) {
+            prefs.edit().putBoolean("lockHinted", true).apply();
+            android.widget.Toast.makeText(this,
+                    "Press volume to break it. Tap = change wallpaper, double-tap = repair, long-press = settings.",
+                    android.widget.Toast.LENGTH_LONG).show();
+        }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         hideBars();
-        // let the overlay show on this screen even when folded
-        Overlays.forceShow(true);
+        // accessibility mode swallows the volume keys, so let its overlay show here even when folded
+        CrackService a = CrackService.instance;
+        if (a != null) a.setForceShow(true);
     }
 
     @Override
     protected void onPause() {
-        Overlays.forceShow(false);
+        CrackService a = CrackService.instance;
+        if (a != null) a.setForceShow(false);
         super.onPause();
     }
 
@@ -86,11 +100,11 @@ public class LockScreenActivity extends Activity {
         }
     }
 
-    // If an overlay is running it shows the damage; otherwise this screen draws it.
+    // Drawn by this screen at full brightness (only accessibility mode intercepts the keys first).
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
-            if (event.getRepeatCount() == 0 && !Overlays.crack()) {
+            if (event.getRepeatCount() == 0) {
                 crack.addCrack();
                 if (prefs.getBoolean("sound", false)) sound.play();
             }

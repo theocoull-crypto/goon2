@@ -16,10 +16,14 @@ Each tap of a volume key makes it worse:
 It's pinned to the physical panel (rotating the phone doesn't move it) and it only shows on
 the inner screen: fold the phone and the cover screen looks fine, open it and it's still broken.
 
-## Install & setup
+## Install & use
 1. Download `CrackPrank.apk` on the phone and install it (allow "Install unknown apps").
-2. Open **Crack** → **1. Allow "Display over other apps"** → turn it on for Crack → go back.
-3. Tap **2. Start**, go to your home screen, and press volume.
+2. Open **Crack**: it opens straight to a Duo-style lock screen. Unfold the phone and press
+   volume to break it. Tap to change wallpaper, double-tap to repair, long-press for settings.
+
+## On your real home screen instead (optional)
+1. Long-press the lock screen → settings → **1. Allow "Display over other apps"** → turn it on → go back.
+2. Tap **2. Start**, go to your home screen, and press volume.
 
 The volume slider shows and the volume changes as normal, then the screen breaks. Each press
 makes it worse. Use **Repair now** or **Stop** in the app to clear it.

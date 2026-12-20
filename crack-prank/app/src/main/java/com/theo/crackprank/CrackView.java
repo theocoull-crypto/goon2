@@ -44,12 +44,12 @@ final class CrackView extends View implements DisplayManager.DisplayListener {
         Pattern(int core, int edge, int half) { this.core = core; this.edge = edge; this.half = half; }
     }
 
-    private static final Pattern CYAN    = new Pattern(Color.rgb(242, 253, 255), Color.rgb(70, 175, 248), 5);
-    private static final Pattern WHITE   = new Pattern(Color.rgb(253, 253, 255), Color.rgb(175, 188, 255), 3);
-    private static final Pattern GREEN   = new Pattern(Color.rgb(228, 255, 236), Color.rgb(60, 222, 120), 3);
-    private static final Pattern MAGENTA = new Pattern(Color.rgb(255, 228, 250), Color.rgb(222, 70, 205), 3);
-    private static final Pattern THIN    = new Pattern(Color.rgb(232, 248, 255), Color.rgb(120, 200, 255), 1);
-    private static final Pattern CREASE  = new Pattern(Color.rgb(236, 248, 255), Color.rgb(150, 205, 245), 1);
+    private static final Pattern CYAN    = new Pattern(Color.rgb(245, 254, 255), Color.rgb(60, 200, 255), 7);
+    private static final Pattern WHITE   = new Pattern(Color.rgb(253, 252, 255), Color.rgb(185, 165, 255), 5);
+    private static final Pattern GREEN   = new Pattern(Color.rgb(232, 255, 240), Color.rgb(60, 225, 130), 4);
+    private static final Pattern MAGENTA = new Pattern(Color.rgb(255, 232, 252), Color.rgb(225, 80, 210), 4);
+    private static final Pattern THIN    = new Pattern(Color.rgb(236, 250, 255), Color.rgb(110, 205, 255), 2);
+    private static final Pattern CREASE  = new Pattern(Color.rgb(228, 246, 255), Color.rgb(120, 200, 250), 1);
     private static final Pattern[] RANDOM_PATTERNS = {CYAN, CYAN, WHITE, GREEN, MAGENTA, THIN};
 
     private static final class Event {
@@ -187,8 +187,8 @@ final class CrackView extends View implements DisplayManager.DisplayListener {
         for (int row = 0; row < rows; row++) {
             int d = row / px - p.half;
             float t = p.half == 0 ? 0 : Math.abs(d) / (float) p.half;
-            rowColor[row] = lerp(p.core, p.edge, (float) Math.pow(t, 0.8));
-            float a = t < 0.55f ? 1f : (float) Math.pow(1 - (t - 0.55f) / 0.45f, 1.3);
+            rowColor[row] = lerp(p.core, p.edge, (float) Math.pow(t, 1.6)); // wide white-hot centre
+            float a = t < 0.6f ? 1f : (float) Math.pow(1 - (t - 0.6f) / 0.4f, 1.1);
             rowAlpha[row] = Math.max(22, Math.round(255 * a * alphaScale));
         }
         int w = vertical ? rows : len, h = vertical ? len : rows;
@@ -268,7 +268,7 @@ final class CrackView extends View implements DisplayManager.DisplayListener {
         int y0 = Math.round(creaseFrom * H), y1 = Math.round(creaseTo * H);
         int len = Math.max(1, y1 - y0);
         if (creaseTex == null || creaseTexLen != len) {
-            creaseTex = lineTexture(CREASE, len, creaseSeed, true, 0.85f);
+            creaseTex = lineTexture(CREASE, len, creaseSeed, true, 0.95f);
             creaseTexLen = len;
         }
         c.drawBitmap(creaseTex, fx - CREASE.half * px, y0, plain);
@@ -293,11 +293,13 @@ final class CrackView extends View implements DisplayManager.DisplayListener {
         int y = Math.round(e.ny * H) - thick / 2;
 
         // faint bloom around the line
-        float bloom = 7 * dp;
+        float bloom = 12 * dp;
         int edge = e.pattern.edge;
-        int glow = Color.argb(30, Color.red(edge), Color.green(edge), Color.blue(edge));
+        int glow = Color.argb(60, Color.red(edge), Color.green(edge), Color.blue(edge));
+        int halo = Color.argb(22, Color.red(edge), Color.green(edge), Color.blue(edge));
         soft.setShader(new LinearGradient(0, y - bloom, 0, y + thick + bloom,
-                new int[]{0, glow, glow, 0}, new float[]{0, 0.42f, 0.58f, 1}, Shader.TileMode.CLAMP));
+                new int[]{0, halo, glow, glow, halo, 0}, new float[]{0, 0.25f, 0.45f, 0.55f, 0.75f, 1},
+                Shader.TileMode.CLAMP));
         c.drawRect(x1, y - bloom, x2, y + thick + bloom, soft);
         soft.setShader(null);
 

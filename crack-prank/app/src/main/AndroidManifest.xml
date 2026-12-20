@@ -14,13 +14,8 @@
 
         <activity
             android:name=".SetupActivity"
-            android:exported="true"
-            android:theme="@style/SetupTheme">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:exported="false"
+            android:theme="@style/SetupTheme" />
 
         <activity
             android:name=".MainActivity"
@@ -31,10 +26,15 @@
 
         <activity
             android:name=".LockScreenActivity"
-            android:exported="false"
+            android:exported="true"
             android:theme="@style/LockTheme"
             android:resizeableActivity="true"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboardHidden|uiMode" />
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboardHidden|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
 
         <service
             android:name=".OverlayService"

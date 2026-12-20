@@ -39,6 +39,9 @@ public class SetupActivity extends Activity {
         title.setTextColor(Color.WHITE);
         col.addView(title);
 
+        col.addView(text("The app opens straight to the Duo-style lock screen: press volume there to break it. "
+                + "Long-press it to come back to these settings.", 14));
+
         status = text("", 16);
         status.setPadding(0, dp(8), 0, dp(12));
         col.addView(status);

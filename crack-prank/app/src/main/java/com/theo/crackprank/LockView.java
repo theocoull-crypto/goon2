@@ -99,17 +99,36 @@ final class LockView extends View {
         clockPaint.setColor(color);
         clockPaint.setAlpha(alpha);
         clockPaint.setTextSize(size);
-        clockPaint.setLetterSpacing(-0.02f);
+        clockPaint.setLetterSpacing(-0.03f);
         c.save();
         // tall, narrow numerals
-        c.scale(1f, 1.28f, W / 2, base);
+        c.scale(0.92f, 1.42f, W / 2, base);
         c.drawText(time, W / 2, base, clockPaint);
         c.restore();
 
         datePaint.setColor(color);
         datePaint.setAlpha(Math.min(255, alpha + 20));
         datePaint.setTextSize(m * 0.032f);
-        c.drawText(date, W / 2, base - size * 1.28f * 0.74f - m * 0.025f, datePaint);
+        float dateY = base - size * 1.42f * 0.74f - m * 0.025f;
+        c.drawText(date, W / 2, dateY, datePaint);
+        drawPadlock(c, W / 2, dateY - m * 0.06f, color);
+    }
+
+    /** Small closed padlock above the date. */
+    private void drawPadlock(Canvas c, float cx, float cy, int color) {
+        p.setColor(color);
+        p.setAlpha(235);
+        p.setStyle(Paint.Style.FILL);
+        rf.set(cx - 7 * dp, cy - 2 * dp, cx + 7 * dp, cy + 9 * dp);
+        c.drawRoundRect(rf, 2.5f * dp, 2.5f * dp, p);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(2.2f * dp);
+        rf.set(cx - 4.6f * dp, cy - 9.5f * dp, cx + 4.6f * dp, cy + 0.5f * dp);
+        c.drawArc(rf, 180, 180, false, p);
+        c.drawLine(cx - 4.6f * dp, cy - 4.5f * dp, cx - 4.6f * dp, cy - 1 * dp, p);
+        c.drawLine(cx + 4.6f * dp, cy - 4.5f * dp, cx + 4.6f * dp, cy - 1 * dp, p);
+        p.setStyle(Paint.Style.FILL);
+        p.setAlpha(255);
     }
 
     private void fillGradient(Canvas c, float top, float bottom, int c1, int c2) {
