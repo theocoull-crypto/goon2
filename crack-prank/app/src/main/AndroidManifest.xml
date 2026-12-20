@@ -25,6 +25,13 @@
             android:resizeableActivity="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboardHidden|uiMode" />
 
+        <activity
+            android:name=".LockScreenActivity"
+            android:exported="false"
+            android:theme="@style/LockTheme"
+            android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboardHidden|uiMode" />
+
         <service
             android:name=".CrackService"
             android:exported="true"

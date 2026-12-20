@@ -98,6 +98,13 @@ public class CrackService extends AccessibilityService {
         if (prefs.getBoolean("sound", false)) sound.play();
     }
 
+    void setForceShow(boolean on) {
+        if (view != null) {
+            view.forceShow = on;
+            view.invalidate();
+        }
+    }
+
     void repair() {
         if (view != null) view.clear();
     }

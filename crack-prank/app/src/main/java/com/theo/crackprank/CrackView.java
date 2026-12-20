@@ -67,6 +67,8 @@ final class CrackView extends View implements DisplayManager.DisplayListener {
 
     /** Only draw on the big inner screen (hide when folded). */
     boolean innerOnly;
+    /** Show even on the small screen (used while the lock-screen mode is open). */
+    boolean forceShow;
 
     private final List<Event> events = new ArrayList<>();
     private final Random random = new Random();
@@ -153,7 +155,7 @@ final class CrackView extends View implements DisplayManager.DisplayListener {
         if (events.isEmpty()) return;
         int vw = getWidth(), vh = getHeight();
         if (vw == 0 || vh == 0) return;
-        if (innerOnly && Math.min(vw, vh) / dp < 600) return;
+        if (innerOnly && !forceShow && Math.min(vw, vh) / dp < 600) return;
 
         // 1) undo the screen rotation, so we draw on the physical panel
         Display d = getDisplay();

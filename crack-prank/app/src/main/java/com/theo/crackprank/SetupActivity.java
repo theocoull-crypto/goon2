@@ -81,6 +81,12 @@ public class SetupActivity extends Activity {
         }));
 
         col.addView(spacer());
+        col.addView(text("Lock-screen mode: a full-screen Duo-style lock screen (big clock, scenery "
+                + "wallpaper) to break. Tap to change wallpaper, double-tap to repair.", 14));
+        col.addView(button("Open Duo-style lock screen", v ->
+                startActivity(new Intent(this, LockScreenActivity.class))));
+
+        col.addView(spacer());
         col.addView(text("No setup? Fake home-screen mode works inside this app only "
                 + "(shows your wallpaper or a screenshot; long-press to pick one).", 14));
         col.addView(button("Open fake home-screen mode", v ->
