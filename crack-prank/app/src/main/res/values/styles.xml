@@ -12,9 +12,10 @@
         <item name="android:statusBarColor">#FF101218</item>
         <item name="android:navigationBarColor">#FF101218</item>
     </style>
-    <style name="LockTheme" parent="android:Theme.Material.NoActionBar.Fullscreen">
+    <!-- Shows the phone's real wallpaper behind the lock-screen clock -->
+    <style name="LockTheme" parent="android:Theme.Material.Wallpaper.NoTitleBar">
+        <item name="android:windowFullscreen">true</item>
         <item name="android:windowLayoutInDisplayCutoutMode">always</item>
-        <item name="android:windowBackground">@android:color/black</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowAnimationStyle">@null</item>

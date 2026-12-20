@@ -82,7 +82,7 @@ public class SetupActivity extends Activity {
 
         // --- full-screen modes ---
         col.addView(heading("Full-screen modes (no permissions)"));
-        col.addView(text("Duo-style lock screen: big clock, scenery wallpaper. Tap to change wallpaper, "
+        col.addView(text("Duo-style lock screen: big clock over your own wallpaper. Tap to hide/show the clock, "
                 + "double-tap to repair.", 14));
         col.addView(button("Open Duo-style lock screen", v ->
                 startActivity(new Intent(this, LockScreenActivity.class))));

@@ -12,10 +12,10 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 
 /**
- * Full-screen Duo-style lock screen with the crease damage on top.
+ * Full-screen Duo-style lock screen over your own wallpaper, with the crease damage on top.
  *
  * This is what the app opens to.
- * Tap        -> next wallpaper style
+ * Tap        -> show / hide the clock (your wallpaper stays)
  * Double-tap -> repair
  * Long-press -> settings
  * Volume     -> break it more (handled by the overlay service if it's on,
@@ -38,7 +38,7 @@ public class LockScreenActivity extends Activity {
 
         FrameLayout root = new FrameLayout(this);
         lock = new LockView(this);
-        lock.setStyle(prefs.getInt("lockStyle", LockView.DUNES));
+        lock.setStyle(prefs.getInt("lockStyle2", LockView.CLOCK));
         crack = new CrackView(this);
         root.addView(lock, new FrameLayout.LayoutParams(-1, -1));
         root.addView(crack, new FrameLayout.LayoutParams(-1, -1));
@@ -48,7 +48,7 @@ public class LockScreenActivity extends Activity {
             @Override public boolean onDown(MotionEvent e) { return true; }
             @Override public boolean onSingleTapConfirmed(MotionEvent e) {
                 lock.setStyle(lock.getStyle() + 1);
-                prefs.edit().putInt("lockStyle", lock.getStyle()).apply();
+                prefs.edit().putInt("lockStyle2", lock.getStyle()).apply();
                 return true;
             }
             @Override public void onLongPress(MotionEvent e) {
@@ -65,7 +65,7 @@ public class LockScreenActivity extends Activity {
         if (!prefs.getBoolean("lockHinted", false)) {
             prefs.edit().putBoolean("lockHinted", true).apply();
             android.widget.Toast.makeText(this,
-                    "Press volume to break it. Tap = change wallpaper, double-tap = repair, long-press = settings.",
+                    "Press volume to break it. Tap = hide/show clock, double-tap = repair, long-press = settings.",
                     android.widget.Toast.LENGTH_LONG).show();
         }
     }

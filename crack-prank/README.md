@@ -18,8 +18,9 @@ the inner screen: fold the phone and the cover screen looks fine, open it and it
 
 ## Install & use
 1. Download `CrackPrank.apk` on the phone and install it (allow "Install unknown apps").
-2. Open **Crack**: it opens straight to a Duo-style lock screen. Unfold the phone and press
-   volume to break it. Tap to change wallpaper, double-tap to repair, long-press for settings.
+2. Open **Crack**: it opens straight to a Duo-style lock screen (big clock over your own
+   wallpaper). Unfold the phone and press volume to break it. Tap to hide/show the clock,
+   double-tap to repair, long-press for settings.
 
 ## On your real home screen instead (optional)
 1. Long-press the lock screen → settings → **1. Allow "Display over other apps"** → turn it on → go back.
@@ -36,12 +37,6 @@ Crack → ⋮ → **Allow restricted settings**, then turn it on. Some phones bl
 - **Press volume up/down:** break it more
 - **Repair now / Stop** in the app: clear it
 - Accessibility mode only: hold volume down ~1 s = repair, hold volume up ~1 s = disarm
-- **Duo-style lock screen mode** (button in the app, needs no permissions): a full-screen
-  lock screen like the one in the crack photos (big tall clock behind the scenery, date,
-  flashlight/camera buttons) with the damage on top. Tap to switch wallpaper (desert dunes,
-  night with an orange clock, purple waves); double-tap to repair. Wallpapers are drawn in code.
-
-  ![lock screen](preview-lockscreen.png)
 - The app also has a **Repair now** button, an optional faint snap sound, and a
   no-setup "fake home screen" mode that only works inside the app.
 
