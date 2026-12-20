@@ -7,8 +7,6 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.RadialGradient;
-import android.graphics.Shader;
 import android.hardware.display.DisplayManager;
 import android.os.SystemClock;
 import android.view.Display;
@@ -20,15 +18,16 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * Foldable "crease failure", rendered to look like the photos rather than drawn shapes:
+ * Foldable "crease failure", modelled on close-ups of the real thing:
  *
- *  - lines are emitted light: every pixel's brightness is computed from a
- *    white-hot core, a glow and a long soft halo, with brightness, width and
- *    glow drifting along the line (noise), a blue-ish top edge and a
- *    cyan-green bottom edge, and the brightest part burning out to white;
- *  - where the first line meets the crease there's an irregular dark mark
- *    with soft edges;
- *  - the dead area has a ragged, feathered edge.
+ *  - the line is a thick band of flat-coloured stripes with sharp edges
+ *    (e.g. cyan / white / cyan, or lavender / white / light-cyan / blue),
+ *    about 2% of the screen thick, from the crease to the edge;
+ *  - where it meets the crease there's a big black teardrop-shaped mark,
+ *    several times taller than the band is thick;
+ *  - a thin bright cyan line runs down the crease below the mark (sometimes
+ *    doubled) and a thin dark line runs up the crease above it;
+ *  - later a black dead area spreads from the crease.
  *
  * The damage is pinned to the physical panel (drawn in the display's natural
  * orientation, then rotated with the screen). With innerOnly it only shows on
@@ -40,34 +39,29 @@ final class CrackView extends View implements DisplayManager.DisplayListener {
     private static final long DEAD_GROW_MS = 2600;
     private static final int BAR = 0, DEAD = 1;
 
-    /** Line look: edge colour, core half-width and halo size (in px at 420 dpi), brightness. */
-    private static final class Pattern {
-        final int edge;
-        final float core, bloom, gain;
-        Pattern(int edge, float core, float bloom, float gain) {
-            this.edge = edge; this.core = core; this.bloom = bloom; this.gain = gain;
-        }
-    }
-
-    private static final Pattern CYAN     = new Pattern(Color.rgb(60, 200, 255), 3.4f, 9f, 1.05f);
-    private static final Pattern LAVENDER = new Pattern(Color.rgb(175, 150, 255), 2.4f, 7f, 1f);
-    private static final Pattern GREEN    = new Pattern(Color.rgb(70, 230, 140), 2.2f, 6f, 1f);
-    private static final Pattern MAGENTA  = new Pattern(Color.rgb(230, 90, 215), 2.2f, 6f, 1f);
-    private static final Pattern THIN     = new Pattern(Color.rgb(120, 205, 255), 1.2f, 5f, 0.95f);
-    private static final Pattern CREASE   = new Pattern(Color.rgb(150, 205, 250), 0.9f, 4f, 0.72f);
-    private static final Pattern[] RANDOM_PATTERNS = {CYAN, CYAN, LAVENDER, GREEN, MAGENTA, THIN};
+    /** A band: stripes top to bottom, each {colour (ARGB), height in dp x 10}. */
+    private static final int[][] GUARDIAN = {
+            {0xFF78ECF6, 32}, {0x7846969F, 7}, {0xFFECFAFC, 55}, {0x7846969F, 7}, {0xFF6EE8F5, 36}};
+    private static final int[][] REDDIT = {
+            {0xFFCDA5EB, 24}, {0xFFE1D7F5, 12}, {0xFFF0F8FC, 30}, {0xFFAAE1F0, 26}, {0xFF78AAE6, 16}};
+    private static final int[][] WHITE_PURPLE = {
+            {0xFFF8F8FF, 28}, {0x00000000, 10}, {0xFFAA78E6, 14}};
+    private static final int[][] FLAT_CYAN = {
+            {0xFF8CE4F0, 110}};
+    private static final int[][] BLUE_WHITE = {
+            {0xFF96AAFF, 25}, {0xFFEBF0FF, 50}, {0xFF96AAFF, 25}};
+    private static final int[][][] RANDOM_BANDS = {GUARDIAN, REDDIT, WHITE_PURPLE, FLAT_CYAN, BLUE_WHITE};
 
     private static final class Event {
         int type;
         boolean right;
         float ny;
-        Pattern pattern;
+        int[][] band;
         float reach = 1f;
         long seed;
         long start;
-        Bitmap tex;   // cached rendered line
+        Bitmap tex;
         int texLen;
-        int texRadius;
     }
 
     /** Only draw on the big inner screen (hide when folded). */
@@ -82,16 +76,12 @@ final class CrackView extends View implements DisplayManager.DisplayListener {
     private final Path path = new Path();
     private final Path edgePath = new Path();
     private final float dp;
-    private final float s;             // size scale relative to a 420 dpi screen
-    private float creaseFrom = -1, creaseTo = -1;
+    private float junctionY = -1;      // 0..1 along the fold, where the first band starts
     private long creaseStart, creaseSeed;
-    private Bitmap creaseTex;
-    private int creaseTexLen, creaseRadius;
 
     CrackView(Context ctx) {
         super(ctx);
         dp = ctx.getResources().getDisplayMetrics().density;
-        s = Math.max(0.6f, dp / 2.625f);
         plain.setFilterBitmap(false);
     }
 
@@ -106,20 +96,15 @@ final class CrackView extends View implements DisplayManager.DisplayListener {
         e.type = BAR;
         if (n == 0) {
             e.right = random.nextFloat() < 0.8f;
-            e.ny = 0.55f + random.nextFloat() * 0.17f;
-            e.pattern = CYAN;
-            creaseFrom = e.ny;
-            creaseTo = 1f;
+            e.ny = 0.52f + random.nextFloat() * 0.16f;
+            e.band = GUARDIAN;
+            junctionY = e.ny;
             creaseStart = e.start;
             creaseSeed = random.nextLong();
-            creaseTex = null;
         } else if (n == 1) {
-            creaseFrom = 0f;
-            creaseTo = 1f;
-            creaseTex = null;
             e.right = !events.get(0).right;
-            e.ny = 0.25f + random.nextFloat() * 0.2f;
-            e.pattern = LAVENDER;
+            e.ny = 0.25f + random.nextFloat() * 0.18f;
+            e.band = REDDIT;
         } else if (n == 2) {
             e.type = DEAD;
             e.right = !events.get(0).right;
@@ -127,7 +112,7 @@ final class CrackView extends View implements DisplayManager.DisplayListener {
         } else {
             e.right = random.nextBoolean();
             e.ny = 0.06f + random.nextFloat() * 0.88f;
-            e.pattern = RANDOM_PATTERNS[random.nextInt(RANDOM_PATTERNS.length)];
+            e.band = RANDOM_BANDS[random.nextInt(RANDOM_BANDS.length)];
             e.reach = random.nextFloat() < 0.8f ? 1f : 0.35f + random.nextFloat() * 0.5f;
         }
         events.add(e);
@@ -136,8 +121,7 @@ final class CrackView extends View implements DisplayManager.DisplayListener {
 
     void clear() {
         events.clear();
-        creaseFrom = creaseTo = -1;
-        creaseTex = null;
+        junctionY = -1;
         invalidate();
     }
 
@@ -187,61 +171,59 @@ final class CrackView extends View implements DisplayManager.DisplayListener {
         return v / 0.9375f;
     }
 
-    private static float smooth(float e0, float e1, float x) {
-        float t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
-        return t * t * (3 - 2 * t);
-    }
+    // ---- band texture --------------------------------------------------------------
 
-    private static int mix(int a, int b, float t) {
-        return Color.rgb(
-                Math.round(Color.red(a) + (Color.red(b) - Color.red(a)) * t),
-                Math.round(Color.green(a) + (Color.green(b) - Color.green(a)) * t),
-                Math.round(Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t));
-    }
-
-    // ---- light-emitting line -------------------------------------------------------
-
-    private int radiusFor(Pattern p) {
-        return (int) Math.ceil((p.core + 9f * p.bloom) * s);
+    private int bandThickness(int[][] band) {
+        float t = 0;
+        for (int[] st : band) t += st[1] / 10f * dp;
+        return Math.max(2, Math.round(t));
     }
 
     /**
-     * Renders a glowing line `len` px long. The bitmap is (2R+1) px thick with the
-     * line's centre on row R (column R if vertical).
+     * Stripes with crisp edges (1 px soft transition), very slight brightness
+     * drift along the length, and a faint glow just outside the band.
      */
-    private Bitmap renderLine(Pattern p, int len, long seed, boolean vertical) {
-        int R = radiusFor(p);
-        int th = 2 * R + 1;
-        float w0 = p.core * s, h1 = w0 + 6f * s, h2 = p.bloom * 1.6f * s;
-        int above = mix(p.edge, Color.rgb(105, 145, 255), 0.35f);  // blue-ish one side
-        int below = mix(p.edge, Color.rgb(80, 240, 225), 0.35f);   // cyan-green other side
-        int w = vertical ? th : len, h = vertical ? len : th;
-        int[] pixels = new int[w * h];
-        float[] profileI = new float[th];
+    private Bitmap renderBand(int[][] band, int len, long seed) {
+        int thick = bandThickness(band);
+        int glow = Math.round(4 * dp);
+        int h = thick + 2 * glow;
+        // stripe colour per row (exact edges, with half-alpha boundary rows)
+        int[] rowColor = new int[thick];
+        float y = 0;
+        int idx = 0;
+        float[] bounds = new float[band.length + 1];
+        for (int i = 0; i < band.length; i++) { bounds[i] = y; y += band[i][1] / 10f * dp; }
+        bounds[band.length] = y;
+        float scale = thick / y;
+        for (int r = 0; r < thick; r++) {
+            float c = (r + 0.5f) / scale;
+            while (idx < band.length - 1 && c >= bounds[idx + 1]) idx++;
+            rowColor[r] = band[idx][0];
+        }
+        int topC = band[0][0], botC = band[band.length - 1][0];
+        int[] pixels = new int[len * h];
         for (int x = 0; x < len; x++) {
-            float m = (0.80f + 0.20f * fbm(seed, x / (45f * s))) * p.gain;      // brightness drift
-            float b = 0.75f + 0.55f * fbm(seed + 7, x / (140f * s));            // glow width drift
-            float coreW = w0 * (0.88f + 0.24f * fbm(seed + 3, x / (80f * s)));  // thickness drift
-            for (int k = 0; k < th; k++) {
-                float ad = Math.abs(k - R);
-                float core = 1 - smooth(coreW - 0.8f * s, coreW + 1.0f * s, ad);
-                float g1 = h1 * b, g2 = h2 * b;
-                float I = (core + 0.55f * (float) Math.exp(-(ad / g1) * (ad / g1))
-                        + 0.28f * (float) Math.exp(-ad / g2)) * m;
-                profileI[k] = I;
-            }
-            for (int k = 0; k < th; k++) {
-                float I = profileI[k];
-                float a = Math.min(1f, I);
-                if (a < 0.008f) continue;
-                int base = k < R ? above : below;
-                float white = smooth(0.85f, 1.3f, I);                          // only the core burns out to white
-                int c = mix(base, Color.WHITE, white);
-                int argb = Color.argb(Math.round(a * 255), Color.red(c), Color.green(c), Color.blue(c));
-                if (vertical) pixels[x * w + k] = argb; else pixels[k * w + x] = argb;
+            float v = 0.93f + 0.07f * fbm(seed, x / (60f * dp));
+            for (int r = 0; r < h; r++) {
+                int argb;
+                if (r < glow || r >= glow + thick) {
+                    // faint glow fading away from the band
+                    int d = r < glow ? glow - r : r - (glow + thick) + 1;
+                    int base = r < glow ? topC : botC;
+                    float f = Math.max(0f, 1 - d / (float) (glow + 1));
+                    float a = 0.4f * f * f;
+                    argb = Color.argb(Math.round(a * 255 * v), Color.red(base), Color.green(base), Color.blue(base));
+                } else {
+                    int c = rowColor[r - glow];
+                    argb = Color.argb(Color.alpha(c),
+                            Math.min(255, Math.round(Color.red(c) * v)),
+                            Math.min(255, Math.round(Color.green(c) * v)),
+                            Math.min(255, Math.round(Color.blue(c) * v)));
+                }
+                pixels[r * len + x] = argb;
             }
         }
-        return Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888);
+        return Bitmap.createBitmap(pixels, len, h, Bitmap.Config.ARGB_8888);
     }
 
     // ---- drawing -----------------------------------------------------------------
@@ -282,7 +264,7 @@ final class CrackView extends View implements DisplayManager.DisplayListener {
             if (visible(now, e.start)) drawDead(canvas, e, fx, W, H, now);
         }
 
-        if (creaseTo > creaseFrom && visible(now, creaseStart)) drawCrease(canvas, fx, H);
+        if (junctionY >= 0 && visible(now, creaseStart)) drawCrease(canvas, fx, H);
 
         for (Event e : events) {
             if (e.type != BAR) continue;
@@ -291,83 +273,93 @@ final class CrackView extends View implements DisplayManager.DisplayListener {
         }
 
         Event first = events.get(0);
-        if (first.type == BAR && visible(now, first.start)) drawDamageMark(canvas, first, fx, H);
+        if (first.type == BAR && visible(now, first.start)) drawMark(canvas, first, fx, H);
 
         canvas.restore();
         if (animating) postInvalidateOnAnimation();
     }
 
+    /** Thin bright cyan line below the junction (doubled), thin dark line above it. */
     private void drawCrease(Canvas c, int fx, float H) {
-        int y0 = Math.round(creaseFrom * H), y1 = Math.round(creaseTo * H);
-        int len = Math.max(1, y1 - y0);
-        if (creaseTex == null || creaseTexLen != len) {
-            creaseTex = renderLine(CREASE, len, creaseSeed, true);
-            creaseTexLen = len;
-            creaseRadius = radiusFor(CREASE);
+        float jy = junctionY * H;
+        // dark dead column above, slightly uneven
+        soft.setStyle(Paint.Style.FILL);
+        int segs = 40;
+        for (int i = 0; i < segs; i++) {
+            float y0 = jy * i / segs, y1 = jy * (i + 1) / segs;
+            int a = Math.round(70 + 60 * fbm(creaseSeed, i / 6f));
+            soft.setColor(Color.argb(a, 0, 0, 0));
+            c.drawRect(fx - 0.7f * dp, y0, fx + 0.7f * dp, y1, soft);
         }
-        c.drawBitmap(creaseTex, fx - creaseRadius, y0, plain);
+        // bright line below
+        plain.setColor(0xFF7DE8F2);
+        c.drawRect(fx - 0.8f * dp, jy, fx + 0.8f * dp, H, plain);
+        plain.setColor(0x9AB4F0FA);
+        c.drawRect(fx + 1.6f * dp, jy + 6 * dp, fx + 2.3f * dp, H, plain);
+        // faint glow either side
+        soft.setColor(0x2278E6F0);
+        c.drawRect(fx - 2.6f * dp, jy, fx + 3.4f * dp, H, soft);
     }
 
     private void drawBar(Canvas c, Event e, int fx, float W, float H) {
         int half = Math.round(W / 2f);
-        int gap = Math.round(1.5f * s);
         int x1, x2;
         if (e.right) {
-            x1 = fx + gap;
+            x1 = fx;
             x2 = e.reach >= 1f ? Math.round(W) : fx + Math.round(half * e.reach);
         } else {
             x1 = e.reach >= 1f ? 0 : fx - Math.round(half * e.reach);
-            x2 = fx - gap;
+            x2 = fx;
         }
         int len = Math.max(1, x2 - x1);
         if (e.tex == null || e.texLen != len) {
-            e.tex = renderLine(e.pattern, len, e.seed, false);
+            e.tex = renderBand(e.band, len, e.seed);
             e.texLen = len;
-            e.texRadius = radiusFor(e.pattern);
         }
-        c.drawBitmap(e.tex, x1, Math.round(e.ny * H) - e.texRadius, plain);
+        int glow = Math.round(4 * dp);
+        int thick = bandThickness(e.band);
+        c.drawBitmap(e.tex, x1, Math.round(e.ny * H - thick / 2f) - glow, plain);
     }
 
     /**
-     * The damage where the first line meets the crease: an irregular dark mark,
-     * longer upward like a flame, soft at the edges.
+     * The big black mark where the first band meets the crease: a flame shape
+     * about 6x as tall as the band is thick, a thin spike on top, bulging to
+     * one side at band level, with a tail running down into the crease line.
      */
-    private void drawDamageMark(Canvas c, Event e, int fx, float H) {
+    private void drawMark(Canvas c, Event e, int fx, float H) {
         long seed = e.seed ^ 0x5DEECE66DL;
         Random r = new Random(seed);
-        float cx = fx, cy = e.ny * H - 2 * dp;
-
-        // faint dark halo
-        soft.setMaskFilter(null);
-        soft.setShader(new RadialGradient(cx, cy, 16 * dp,
-                new int[]{Color.argb(70, 0, 0, 0), Color.argb(0, 0, 0, 0)}, null, Shader.TileMode.CLAMP));
-        c.save();
-        c.scale(0.7f, 1.4f, cx, cy);
-        c.drawCircle(cx, cy, 16 * dp, soft);
-        c.restore();
-        soft.setShader(null);
-
-        // irregular blob
-        float rx = (3.0f + r.nextFloat() * 1.5f) * dp, ry = (7f + r.nextFloat() * 4f) * dp;
-        path.reset();
-        int n = 56;
-        for (int i = 0; i < n; i++) {
-            double t = i * Math.PI * 2 / n;
-            float k = 0.55f + 0.8f * fbm(seed, (float) (i * 6.0 / n)) + 0.15f * hash(seed + 99, i);
-            float sy = (float) Math.sin(t);
-            float yr = sy < 0 ? ry * 1.45f : ry;                // taller upward, like a flame
-            float x = cx + (float) Math.cos(t) * rx * k;
-            float y = cy + sy * yr * k;
-            if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
+        float bt = bandThickness(e.band);
+        float jy = e.ny * H;
+        float height = bt * (5.6f + r.nextFloat() * 1.2f);
+        float maxHW = bt * (1.05f + r.nextFloat() * 0.25f);
+        float top = jy - height * 0.6f;
+        // bulges away from the band (the band side is covered by the band start)
+        float side = e.right ? -1 : 1;
+        float cx = fx + side * 0.05f * maxHW;
+        int n = 64;
+        float[] ax = new float[n + 1], bx = new float[n + 1], ys = new float[n + 1];
+        for (int i = 0; i <= n; i++) {
+            float t = i / (float) n;
+            float sh = (float) Math.pow(Math.sin(Math.PI * Math.pow(t, 1.3)), 1.1);
+            float dl = (t - 0.78f) / 0.07f;
+            sh *= 1 - 0.35f * (float) Math.exp(-dl * dl);
+            float wOut = maxHW * sh * (0.72f + 0.5f * fbm(seed, t * 6f));
+            float wIn = maxHW * 0.5f * sh * (0.75f + 0.45f * fbm(seed + 17, t * 6f));
+            ys[i] = top + t * height;
+            ax[i] = cx + side * wOut;
+            bx[i] = cx - side * wIn;
         }
+        path.reset();
+        path.moveTo(ax[0], ys[0]);
+        for (int i = 1; i <= n; i++) path.lineTo(ax[i], ys[i]);
+        for (int i = n; i >= 0; i--) path.lineTo(bx[i], ys[i]);
         path.close();
         soft.setStyle(Paint.Style.FILL);
-        soft.setMaskFilter(new BlurMaskFilter(1.6f * dp, BlurMaskFilter.Blur.NORMAL));
-        soft.setColor(Color.argb(240, 4, 4, 7));
+        soft.setMaskFilter(new BlurMaskFilter(1.2f * dp, BlurMaskFilter.Blur.NORMAL));
+        soft.setColor(Color.argb(250, 2, 2, 5));
         c.drawPath(path, soft);
         soft.setMaskFilter(null);
-
-        soft.setStyle(Paint.Style.FILL);
     }
 
     private void drawDead(Canvas c, Event e, int fx, float W, float H, long now) {
@@ -389,23 +381,13 @@ final class CrackView extends View implements DisplayManager.DisplayListener {
         path.lineTo(fx, H);
         path.close();
         soft.setStyle(Paint.Style.FILL);
-        soft.setMaskFilter(new BlurMaskFilter(4 * dp, BlurMaskFilter.Blur.NORMAL));   // ragged, soft edge
+        soft.setMaskFilter(new BlurMaskFilter(3 * dp, BlurMaskFilter.Blur.NORMAL));
         soft.setColor(Color.BLACK);
         c.drawPath(path, soft);
         soft.setMaskFilter(null);
-        // solid core so the middle is fully black
         c.save();
         c.clipRect(dir > 0 ? fx : fx - maxW * 0.78f, 0, dir > 0 ? fx + maxW * 0.78f : fx, H);
         c.drawPath(path, soft);
         c.restore();
-
-        // faint lit pixels along the boundary
-        soft.setStyle(Paint.Style.STROKE);
-        soft.setStrokeWidth(2f * dp);
-        soft.setMaskFilter(new BlurMaskFilter(2f * dp, BlurMaskFilter.Blur.NORMAL));
-        soft.setColor(Color.argb(55, 120, 230, 190));
-        c.drawPath(edgePath, soft);
-        soft.setMaskFilter(null);
-        soft.setStyle(Paint.Style.FILL);
     }
 }

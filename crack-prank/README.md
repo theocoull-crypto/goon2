@@ -1,17 +1,18 @@
 # Crack Prank (Android, made for Pixel Fold)
 
-Fakes the foldable crease failure from the viral photos: a stuck-pixel line shoots from
-the hinge to the edge of the inner screen, with a faint line running down the crease.
+Fakes the foldable crease failure from the viral photos: a thick striped band (cyan / white /
+cyan) shoots from the hinge to the edge of the inner screen, with a big black flame-shaped mark
+where it meets the crease and a thin cyan line running down the crease below it.
 It's drawn on an invisible overlay above everything, so it stays there while you use the
 phone normally: home screen, apps, status bar and lock screen. Touches go straight through.
 
 ![preview](preview.png)
 
 Each tap of a volume key makes it worse:
-1. cyan stuck-pixel line from the crease to the edge, crease line below it, dark spot where they meet
-2. crease line runs the full height, and a second (white) line appears on the other side
+1. cyan / white / cyan band from the crease to the edge, black mark at the crease, cyan crease line below
+2. a second band (lavender / white / light cyan / blue) on the other side
 3. a black dead-pixel area spreads from the crease
-4. and on: more lines (cyan, white, green, magenta)
+4. and on: more bands (white + purple, flat cyan, blue / white)
 
 It's pinned to the physical panel (rotating the phone doesn't move it) and it only shows on
 the inner screen: fold the phone and the cover screen looks fine, open it and it's still broken.
