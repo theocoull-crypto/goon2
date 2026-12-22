@@ -1,17 +1,23 @@
 package com.theo.crackprank;
 
 import android.content.Context;
+import android.content.pm.ActivityInfo;
 import android.graphics.Bitmap;
 import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Gainmap;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.RectF;
 import android.hardware.display.DisplayManager;
+import android.os.Build;
 import android.os.SystemClock;
 import android.view.Display;
 import android.view.Surface;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -39,17 +45,20 @@ final class CrackView extends View implements DisplayManager.DisplayListener {
     private static final long DEAD_GROW_MS = 2600;
     private static final int BAR = 0, DEAD = 1;
 
+    /** Upper limit for the HDR boost; the display uses as much of it as it can. */
+    private static final float HDR_BOOST = 8f;
+
     /** A band: stripes top to bottom, each {colour (ARGB), height in dp x 10}. */
     private static final int[][] GUARDIAN = {
-            {0xFF78ECF6, 32}, {0x7846969F, 7}, {0xFFECFAFC, 55}, {0x7846969F, 7}, {0xFF6EE8F5, 36}};
+            {0xFF5CF4FF, 32}, {0x7846969F, 7}, {0xFFFFFFFF, 55}, {0x7846969F, 7}, {0xFF55F2FF, 36}};
     private static final int[][] REDDIT = {
-            {0xFFCDA5EB, 24}, {0xFFE1D7F5, 12}, {0xFFF0F8FC, 30}, {0xFFAAE1F0, 26}, {0xFF78AAE6, 16}};
+            {0xFFDCA8FF, 24}, {0xFFEDE0FF, 12}, {0xFFFFFFFF, 30}, {0xFFA8EEFF, 26}, {0xFF78B4FF, 16}};
     private static final int[][] WHITE_PURPLE = {
-            {0xFFF8F8FF, 28}, {0x00000000, 10}, {0xFFAA78E6, 14}};
+            {0xFFFFFFFF, 28}, {0x00000000, 10}, {0xFFBC80FF, 14}};
     private static final int[][] FLAT_CYAN = {
-            {0xFF8CE4F0, 110}};
+            {0xFF7CF3FF, 110}};
     private static final int[][] BLUE_WHITE = {
-            {0xFF96AAFF, 25}, {0xFFEBF0FF, 50}, {0xFF96AAFF, 25}};
+            {0xFF96AAFF, 25}, {0xFFFFFFFF, 50}, {0xFF96AAFF, 25}};
     private static final int[][][] RANDOM_BANDS = {GUARDIAN, REDDIT, WHITE_PURPLE, FLAT_CYAN, BLUE_WHITE};
 
     private static final class Event {
@@ -78,11 +87,16 @@ final class CrackView extends View implements DisplayManager.DisplayListener {
     private final float dp;
     private float junctionY = -1;      // 0..1 along the fold, where the first band starts
     private long creaseStart, creaseSeed;
+    private final RectF rect = new RectF();
+    private final Bitmap creaseLine, creaseLine2, creaseGlow;
 
     CrackView(Context ctx) {
         super(ctx);
         dp = ctx.getResources().getDisplayMetrics().density;
         plain.setFilterBitmap(false);
+        creaseLine = solid(0xFF6CF4FF);
+        creaseLine2 = solid(0x9AB4F6FF);
+        creaseGlow = solid(0x2268F0FF);
     }
 
     boolean hasDamage() { return !events.isEmpty(); }
@@ -116,13 +130,57 @@ final class CrackView extends View implements DisplayManager.DisplayListener {
             e.reach = random.nextFloat() < 0.8f ? 1f : 0.35f + random.nextFloat() * 0.5f;
         }
         events.add(e);
+        updateHdrMode();
         invalidate();
     }
 
     void clear() {
         events.clear();
         junctionY = -1;
+        updateHdrMode();
         invalidate();
+    }
+
+    // ---- brightness --------------------------------------------------------------
+
+    /**
+     * Marks a bitmap as brighter than normal white (Android 14+). On an HDR
+     * screen only these pixels are driven harder; everything else on screen
+     * keeps its brightness. Elsewhere the bitmap just draws normally.
+     */
+    private static Bitmap hdr(Bitmap b) {
+        if (Build.VERSION.SDK_INT >= 34) {
+            Bitmap full = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+            full.eraseColor(Color.WHITE);
+            Gainmap g = new Gainmap(full);
+            g.setRatioMin(1f, 1f, 1f);
+            g.setRatioMax(HDR_BOOST, HDR_BOOST, HDR_BOOST);
+            g.setEpsilonSdr(0f, 0f, 0f);
+            g.setEpsilonHdr(0f, 0f, 0f);
+            g.setMinDisplayRatioForHdrTransition(1f);
+            g.setDisplayRatioForFullHdr(HDR_BOOST);
+            b.setGainmap(g);
+        }
+        return b;
+    }
+
+    private static Bitmap solid(int color) {
+        Bitmap b = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+        b.eraseColor(color);
+        return hdr(b);
+    }
+
+    /** Our window asks for HDR headroom only while there's damage to show. */
+    private void updateHdrMode() {
+        if (Build.VERSION.SDK_INT < 34 || !isAttachedToWindow()) return;
+        View root = getRootView();
+        ViewGroup.LayoutParams p = root.getLayoutParams();
+        if (!(p instanceof WindowManager.LayoutParams)) return;
+        WindowManager.LayoutParams lp = (WindowManager.LayoutParams) p;
+        int mode = events.isEmpty() ? ActivityInfo.COLOR_MODE_DEFAULT : ActivityInfo.COLOR_MODE_HDR;
+        if (lp.getColorMode() == mode) return;
+        lp.setColorMode(mode);
+        getContext().getSystemService(WindowManager.class).updateViewLayout(root, lp);
     }
 
     // Redraw when the display rotates 180 degrees (no size change happens then).
@@ -203,7 +261,7 @@ final class CrackView extends View implements DisplayManager.DisplayListener {
         int topC = band[0][0], botC = band[band.length - 1][0];
         int[] pixels = new int[len * h];
         for (int x = 0; x < len; x++) {
-            float v = 0.93f + 0.07f * fbm(seed, x / (60f * dp));
+            float v = 0.97f + 0.03f * fbm(seed, x / (60f * dp));
             for (int r = 0; r < h; r++) {
                 int argb;
                 if (r < glow || r >= glow + thick) {
@@ -223,7 +281,7 @@ final class CrackView extends View implements DisplayManager.DisplayListener {
                 pixels[r * len + x] = argb;
             }
         }
-        return Bitmap.createBitmap(pixels, len, h, Bitmap.Config.ARGB_8888);
+        return hdr(Bitmap.createBitmap(pixels, len, h, Bitmap.Config.ARGB_8888));
     }
 
     // ---- drawing -----------------------------------------------------------------
@@ -292,13 +350,13 @@ final class CrackView extends View implements DisplayManager.DisplayListener {
             c.drawRect(fx - 0.7f * dp, y0, fx + 0.7f * dp, y1, soft);
         }
         // bright line below
-        plain.setColor(0xFF7DE8F2);
-        c.drawRect(fx - 0.8f * dp, jy, fx + 0.8f * dp, H, plain);
-        plain.setColor(0x9AB4F0FA);
-        c.drawRect(fx + 1.6f * dp, jy + 6 * dp, fx + 2.3f * dp, H, plain);
+        rect.set(fx - 0.8f * dp, jy, fx + 0.8f * dp, H);
+        c.drawBitmap(creaseLine, null, rect, plain);
+        rect.set(fx + 1.6f * dp, jy + 6 * dp, fx + 2.3f * dp, H);
+        c.drawBitmap(creaseLine2, null, rect, plain);
         // faint glow either side
-        soft.setColor(0x2278E6F0);
-        c.drawRect(fx - 2.6f * dp, jy, fx + 3.4f * dp, H, soft);
+        rect.set(fx - 2.6f * dp, jy, fx + 3.4f * dp, H);
+        c.drawBitmap(creaseGlow, null, rect, plain);
     }
 
     private void drawBar(Canvas c, Event e, int fx, float W, float H) {

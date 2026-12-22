@@ -14,6 +14,9 @@ Each tap of a volume key makes it worse:
 3. a black dead-pixel area spreads from the crease
 4. and on: more bands (white + purple, flat cyan, blue / white)
 
+On Android 14+ the broken lines use HDR, so they shine brighter than the rest of the screen
+(least noticeable when the phone is already at full brightness).
+
 It's pinned to the physical panel (rotating the phone doesn't move it) and it only shows on
 the inner screen: fold the phone and the cover screen looks fine, open it and it's still broken.
 
