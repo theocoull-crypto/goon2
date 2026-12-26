@@ -27,8 +27,19 @@ class ScreenReader(private val service: PilotService) {
 
         fun hasSameApps(other: Layout) = apps == other.apps && keyboard == other.keyboard
 
+        /**
+         * What has happened since [then] that could make a touch at this point land on something else, or null. Windows
+         * elsewhere don't matter: the handles of a text cursor, for example, are windows that vanish by themselves.
+         */
+        fun changeSince(then: Layout, x: Int, y: Int): String? = when {
+            keyboard && !then.keyboard -> "the keyboard has opened"
+            then.keyboard && !keyboard -> "the keyboard has closed"
+            windowAt(x, y) != then.windowAt(x, y) -> "something else has opened or closed there"
+            else -> null
+        }
+
         /** The window in front at a point: an app, or for example a notification that has just come in over it. */
-        fun windowAt(x: Int, y: Int): Int? = places.firstOrNull { (_, bounds) -> bounds.contains(x, y) }?.first
+        private fun windowAt(x: Int, y: Int) = places.firstOrNull { (_, bounds) -> bounds.contains(x, y) }
     }
 
     /** One line for each thing on screen that has text or can be used, with its centre in Claude's coordinates. */
@@ -93,25 +104,31 @@ class ScreenReader(private val service: PilotService) {
             if (!node.isEnabled) add("disabled")
         }
         val name = when {
-            node.isPassword -> ""
-            label == null -> node.viewIdResourceName?.substringAfterLast('/')?.let { " (no label, id $it)" } ?: " (no label)"
+            node.isEditable -> fieldName(node)
+            label == null -> withoutLabel(node)
             else -> " \"$label\""
         }
         val state = if (states.isEmpty()) "" else " [${states.joinToString(", ")}]"
         return "$kind$name$state at (${map.toShotX(bounds.centerX())}, ${map.toShotY(bounds.centerY())})"
     }
 
-    private fun ownText(node: AccessibilityNodeInfo): String? {
-        if (node.isPassword) return null
-        val text = node.text?.toString()?.clean().orEmpty()
-        val description = node.contentDescription?.toString()?.clean().orEmpty()
+    /** What a text field is for, and what is in it. */
+    private fun fieldName(node: AccessibilityNodeInfo): String {
+        val hint = node.hintText.clean() ?: node.labeledBy?.text.clean() ?: node.contentDescription.clean()
+        val value = if (node.isShowingHintText) null else node.text.clean()
+        val name = if (hint == null) withoutLabel(node) else " \"$hint\""
         return when {
-            node.isShowingHintText && text.isNotEmpty() -> "empty, hint: $text"
-            text.isNotEmpty() -> text
-            description.isNotEmpty() -> description
-            else -> null
+            node.isPassword -> name
+            value == null -> "$name, empty"
+            else -> "$name, contains \"$value\""
         }
     }
+
+    private fun withoutLabel(node: AccessibilityNodeInfo) =
+        node.viewIdResourceName?.substringAfterLast('/')?.let { " (no label, id $it)" } ?: " (no label)"
+
+    private fun ownText(node: AccessibilityNodeInfo): String? =
+        if (node.isPassword) null else node.text.clean() ?: node.contentDescription.clean()
 
     private fun textInside(node: AccessibilityNodeInfo, depth: Int = 0): String? {
         val parts = ArrayList<String>()
@@ -122,7 +139,7 @@ class ScreenReader(private val service: PilotService) {
             if (child.isClickable || child.isEditable) continue
             (ownText(child) ?: if (depth < 6) textInside(child, depth + 1) else null)?.let(parts::add)
         }
-        return parts.distinct().joinToString(", ").clean().ifEmpty { null }
+        return parts.distinct().joinToString(", ").clean()
     }
 
     /** The control at a point on the real screen, or null. */
@@ -134,6 +151,10 @@ class ScreenReader(private val service: PilotService) {
         val app = if (window.type == AccessibilityWindowInfo.TYPE_APPLICATION) appName(path.first()) else null
         return Control(ownText(control) ?: textInside(control) ?: ownText(path.last()), app)
     }
+
+    /** The text field at a point, or null when there is something else. */
+    fun fieldAt(x: Int, y: Int): AccessibilityNodeInfo? =
+        windowAt(x, y)?.root?.let { pathTo(it, x, y) }?.lastOrNull { it.isEditable }
 
     /** True when a point is on this app's own screens. */
     fun isOwnScreen(x: Int, y: Int): Boolean = windowAt(x, y)?.root?.packageName == service.packageName
@@ -167,9 +188,10 @@ class ScreenReader(private val service: PilotService) {
         return listOf(root)
     }
 
-    private fun String.clean(): String {
-        val line = trim().replace(Regex("\\s+"), " ")
-        return if (line.length <= MAX_TEXT) line else line.take(MAX_TEXT) + "…"
+    /** On one line and not too long, or null when there is nothing in it. */
+    private fun CharSequence?.clean(): String? {
+        val line = this?.trim()?.replace(Regex("\\s+"), " ").orEmpty()
+        return if (line.length <= MAX_TEXT) line.ifEmpty { null } else line.take(MAX_TEXT) + "…"
     }
 
     private companion object {

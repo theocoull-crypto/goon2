@@ -21,7 +21,11 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The real phone, controlled through the accessibility service. */
 class AndroidPhone(private val service: PilotService) : Phone {
@@ -37,6 +41,10 @@ class AndroidPhone(private val service: PilotService) : Phone {
     @Volatile
     private var seen: ScreenReader.Layout? = null
 
+    /** When Claude last did something, on the [SystemClock.uptimeMillis] clock. */
+    @Volatile
+    private var actedAt = 0L
+
     override fun describe(): String {
         val time = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy, HH:mm", Locale.ENGLISH))
         val language = Locale.getDefault().getDisplayName(Locale.ENGLISH)
@@ -47,10 +55,11 @@ class AndroidPhone(private val service: PilotService) : Phone {
     // region Looking
 
     override suspend fun screenshot(): Shot {
+        // Before the picture, so that a window that opens in between counts as a change.
+        seen = reader.layout()
         val screen = capture()
         val size = ImageFit.fit(screen.width, screen.height)
         map = ScreenMap(size.width, size.height, screen.width, screen.height)
-        seen = reader.layout()
         return Shot(jpeg(screen, size, SCREENSHOT_QUALITY), size.width, size.height, looksBlocked(screen))
     }
 
@@ -96,12 +105,23 @@ class AndroidPhone(private val service: PilotService) : Phone {
         val size = ImageFit.fit(real.x, real.y)
         val now = ScreenMap(size.width, size.height, real.x, real.y).also { map = it }
         seen = reader.layout()
-        return reader.read(now)
+        return ask(READING_MS) { reader.read(now) }
+            ?: throw PhoneException("The app on the screen isn't answering, so its text can't be read. Go by the screenshot.")
     }
 
     override suspend fun controlAt(x: Int, y: Int): Control? {
         val at = target(x, y)
-        return reader.controlAt(at.x.toInt(), at.y.toInt())
+        return ask(LABEL_MS) { reader.controlAt(at.x.toInt(), at.y.toInt()) }
+    }
+
+    /**
+     * Asks the app on the screen about its contents, or gives up with null. Android waits up to five seconds for each
+     * single answer, so an app that hangs could otherwise hold Claude up for minutes.
+     */
+    private suspend fun <T> ask(atMost: Long, question: () -> T): T? {
+        // The question can't be interrupted, so it runs on by itself when nobody waits for the answer any more.
+        val answer = CoroutineScope(Dispatchers.IO).async { question() }
+        return withTimeoutOrNull(atMost) { answer.await() }
     }
 
     override suspend fun returnKeyLabel(): String? = typist.returnKeyLabel()
@@ -109,13 +129,17 @@ class AndroidPhone(private val service: PilotService) : Phone {
     override suspend fun settle(quick: Boolean) {
         val least = if (quick) 250L else 500L
         val still = if (quick) 250L else 400L
+        // A busy phone can take a while to show any reaction at all.
+        val reaction = if (quick) 600L else 1_500L
         val most = if (quick) 1_500L else 3_000L
         val start = SystemClock.uptimeMillis()
         delay(least)
         while (true) {
             val now = SystemClock.uptimeMillis()
+            val change = service.lastChange
+            val reacted = change >= actedAt || now - start >= reaction
             // Videos and progress bars never stop changing, so there is a limit to the wait.
-            if (now - service.lastChange >= still || now - start >= most) return
+            if (reacted && now - change >= still || now - start >= most) return
             delay(50)
         }
     }
@@ -143,20 +167,17 @@ class AndroidPhone(private val service: PilotService) : Phone {
      */
     private fun target(x: Int, y: Int): PointF {
         val at = real(x, y)
-        val then = seen
-        val now = reader.layout()
-        val same = then != null && now.hasSameApps(then) &&
-            now.windowAt(at.x.toInt(), at.y.toInt()) == then.windowAt(at.x.toInt(), at.y.toInt())
-        if (!same) {
+        val change = seen?.let { reader.layout().changeSince(it, at.x.toInt(), at.y.toInt()) }
+        if (change != null) {
             throw PhoneException(
-                "Not done, because the screen has changed since the last screenshot. A window, a menu or the keyboard " +
-                    "has opened or closed. Take a new screenshot to see where things are now.",
+                "Not done, because $change since the last screenshot. Take a new screenshot to see where things are now.",
             )
         }
         // Nothing on the screen should be able to talk Claude into changing its own safety settings.
         if (reader.isOwnScreen(at.x.toInt(), at.y.toInt())) {
             throw PhoneException("This is the Phone Pilot app itself, which only the user can operate. Leave it.")
         }
+        actedAt = SystemClock.uptimeMillis()
         return at
     }
 
@@ -165,9 +186,16 @@ class AndroidPhone(private val service: PilotService) : Phone {
         service.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY).getRealSize(it)
     }
 
-    override suspend fun tap(x: Int, y: Int) = fingers.tap(target(x, y))
+    override suspend fun tap(x: Int, y: Int) = fingers.tap(targetInField(x, y))
 
-    override suspend fun doubleTap(x: Int, y: Int) = fingers.doubleTap(target(x, y))
+    override suspend fun doubleTap(x: Int, y: Int) = fingers.doubleTap(targetInField(x, y))
+
+    /** Like [target], for touches that open the keyboard when they land on a text field. */
+    private suspend fun targetInField(x: Int, y: Int): PointF {
+        val at = target(x, y)
+        typist.aboutToTouch(ask(LABEL_MS) { reader.fieldAt(at.x.toInt(), at.y.toInt()) })
+        return at
+    }
 
     override suspend fun longPress(x: Int, y: Int, dropX: Int?, dropY: Int?) {
         val from = target(x, y)
@@ -219,9 +247,13 @@ class AndroidPhone(private val service: PilotService) : Phone {
 
     // region Keys and buttons
 
-    override suspend fun type(text: String) = typist.type(text)
+    override suspend fun type(text: String) {
+        actedAt = SystemClock.uptimeMillis()
+        typist.type(text)
+    }
 
     override suspend fun key(combo: String, repeat: Int) {
+        actedAt = SystemClock.uptimeMillis()
         val key = KeyCombo.parse(combo)
             ?: throw PhoneException("The key \"$combo\" isn't available. These are: ${KeyCombo.SUPPORTED}.")
         if (key.key == Key.ESCAPE) return press(PhoneButton.BACK)
@@ -248,6 +280,7 @@ class AndroidPhone(private val service: PilotService) : Phone {
             PhoneButton.NOTIFICATIONS -> AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS
             PhoneButton.QUICK_SETTINGS -> AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS
         }
+        actedAt = SystemClock.uptimeMillis()
         if (!service.performGlobalAction(action)) throw PhoneException("The phone didn't respond to that button.")
     }
 
@@ -305,6 +338,7 @@ class AndroidPhone(private val service: PilotService) : Phone {
     }
 
     private fun start(intent: Intent, what: String) {
+        actedAt = SystemClock.uptimeMillis()
         try {
             service.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (_: ActivityNotFoundException) {
@@ -320,6 +354,9 @@ class AndroidPhone(private val service: PilotService) : Phone {
         const val SCREENSHOT_QUALITY = 70
         const val ZOOM_QUALITY = 85
         const val MIN_ZOOM = 32
+
+        const val LABEL_MS = 3_000L
+        const val READING_MS = 20_000L
 
         /** How far one unit of scrolling moves, as a part of the screen. */
         const val SCROLL_UNIT = 0.08f

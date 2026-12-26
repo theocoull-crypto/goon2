@@ -37,6 +37,8 @@ class Alerts(private val context: Context) {
 
     fun showFinished(text: String) = show(builder(ATTENTION, R.string.alert_finished, text).setAutoCancel(true))
 
+    fun showProblem(text: String) = show(builder(ATTENTION, R.string.alert_problem, text).setAutoCancel(true))
+
     fun clear() = manager.cancel(ID)
 
     // Without the permission Android drops the notification, which is what a user who declined it wants.

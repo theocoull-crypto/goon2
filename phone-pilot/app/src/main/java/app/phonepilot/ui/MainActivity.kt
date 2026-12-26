@@ -23,11 +23,13 @@ import app.phonepilot.Pilot
 import app.phonepilot.PilotState
 import app.phonepilot.R
 import app.phonepilot.Settings
+import app.phonepilot.claude.WarmUp
 import app.phonepilot.databinding.ActivityMainBinding
 import app.phonepilot.databinding.ItemSetupBinding
 import app.phonepilot.phone.PilotService
 import com.google.android.material.chip.Chip
 import com.google.android.material.color.MaterialColors
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
@@ -76,6 +78,7 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
+        lifecycleScope.launch(Dispatchers.Default) { WarmUp.run() }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { Pilot.state.collect(::show) }

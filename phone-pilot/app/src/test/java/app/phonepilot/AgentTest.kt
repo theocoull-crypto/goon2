@@ -15,6 +15,7 @@ import app.phonepilot.claude.FriendlyError
 import app.phonepilot.claude.Human
 import app.phonepilot.claude.Outcome
 import app.phonepilot.claude.Spend
+import app.phonepilot.claude.WarmUp
 import com.anthropic.errors.UnauthorizedException
 import java.time.Duration
 import kotlinx.coroutines.CompletableDeferred
@@ -485,6 +486,11 @@ class AgentTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun `can load the library without sending anything`() {
+        assertTrue("tool_result" in WarmUp.goThroughOneStep().decodeToString())
     }
 
     @Test

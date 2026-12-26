@@ -65,7 +65,7 @@
     <string name="model_haiku">Haiku 5.5: roughly 1 cent for a 10-step task, but makes more mistakes.</string>
     <string name="settings_safety">Safety</string>
     <string name="settings_ask">Ask before final steps</string>
-    <string name="settings_ask_text">Claude asks you before it sends, calls, buys or deletes something. Leave this on unless you are watching.</string>
+    <string name="settings_ask_text">Claude asks you before it sends, calls, buys, installs or deletes something, or gives an app a permission. Leave this on unless you are watching.</string>
     <string name="settings_steps">Check in with me</string>
     <string name="settings_steps_choice">After %1$d steps</string>
     <string name="settings_busy">Stop the running task to change settings.</string>
@@ -101,4 +101,5 @@
     <string name="alert_working_text">Press volume down to stop.</string>
     <string name="alert_question">Claude has a question</string>
     <string name="alert_finished">Claude is finished</string>
+    <string name="alert_problem">Claude had to stop</string>
 </resources>

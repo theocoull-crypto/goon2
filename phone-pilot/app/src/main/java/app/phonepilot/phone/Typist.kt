@@ -24,6 +24,17 @@ import kotlinx.coroutines.delay
  */
 class Typist(private val service: PilotService) {
 
+    private class Tapped(val field: AccessibilityNodeInfo, val at: Long)
+
+    /** The field Claude has just tapped, unless it had the keyboard already. */
+    @Volatile
+    private var tapped: Tapped? = null
+
+    /** Call this just before touching the screen, with the text field at that point, if there is one. */
+    fun aboutToTouch(field: AccessibilityNodeInfo?) {
+        tapped = field?.takeIf { !it.isFocused }?.let { Tapped(it, SystemClock.uptimeMillis()) }
+    }
+
     suspend fun type(text: String) {
         val editor = editor()
         refusePasswords(editor)
@@ -53,7 +64,7 @@ class Typist(private val service: PilotService) {
 
     /** Presses a key in the focused field. False when no field has the keyboard, so there is nothing to press it in. */
     suspend fun press(combo: KeyCombo, repeat: Int): Boolean {
-        val editor = editorOrNull(wait = false) ?: return false
+        val editor = editorOrNull(wait = tapped != null) ?: return false
         repeat(repeat) {
             if (Build.VERSION.SDK_INT >= 33 && editor is Editor.Keyboard) press(editor, combo)
             else if (editor is Editor.Node) press(editor.node, combo)
@@ -78,15 +89,38 @@ class Typist(private val service: PilotService) {
         ?: throw PhoneException("No text field has the keyboard. Tap the field first, then type.")
 
     private suspend fun editorOrNull(wait: Boolean): Editor? {
+        waitForTapped()?.let { return Editor.Node(it) }
         // Tapping a field opens the keyboard a moment later.
         val giveUpAt = SystemClock.uptimeMillis() + if (wait) 2_000 else 300
         while (true) {
             if (Build.VERSION.SDK_INT >= 33) keyboard()?.let { return it }
-            val node = focusedField()
+            val late = SystemClock.uptimeMillis() > giveUpAt
             // The field itself is the second choice on newer versions, so give the keyboard time to connect first.
-            if (node != null && (Build.VERSION.SDK_INT < 33 || SystemClock.uptimeMillis() > giveUpAt)) return Editor.Node(node)
-            if (SystemClock.uptimeMillis() > giveUpAt) return null
+            if (Build.VERSION.SDK_INT < 33 || late) focusedField()?.let { return Editor.Node(it) }
+            if (late) return null
             delay(100)
+        }
+    }
+
+    /**
+     * Until a slow app or web page has moved the keyboard to the field Claude tapped, text would go into the field before
+     * it. Returns the tapped field if that is the one to use, or null to go by what has the focus.
+     */
+    private suspend fun waitForTapped(): AccessibilityNodeInfo? {
+        val tapped = tapped ?: return null
+        this.tapped = null
+        val giveUpAt = SystemClock.uptimeMillis() + 3_500
+        while (true) {
+            val late = SystemClock.uptimeMillis() > giveUpAt
+            if (Build.VERSION.SDK_INT >= 33) {
+                if (late || service.lastInputStart > tapped.at) return null
+            } else {
+                // A field that is gone has opened another screen, such as a search page.
+                if (!tapped.field.refresh()) return null
+                if (tapped.field.isFocused || late && isInWebPage(tapped.field)) return tapped.field
+                if (late) return null
+            }
+            delay(50)
         }
     }
 
@@ -101,13 +135,29 @@ class Typist(private val service: PilotService) {
         return Editor.Keyboard(connection, info)
     }
 
-    private fun focusedField(): AccessibilityNodeInfo? =
-        service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-            ?.takeIf { it.isEditable && it.packageName != service.packageName }
+    private fun focusedField(): AccessibilityNodeInfo? {
+        val focus = service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.packageName != service.packageName }
+        // Browsers say that the page as a whole has the focus, so the field has to be looked up inside it.
+        return if (focus == null || focus.isEditable) focus else focusedFieldIn(focus)
+    }
+
+    private fun focusedFieldIn(page: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        val giveUpAt = SystemClock.uptimeMillis() + 3_000
+        val todo = ArrayDeque(listOf(page))
+        while (todo.isNotEmpty() && SystemClock.uptimeMillis() < giveUpAt) {
+            val node = todo.removeFirst()
+            if (node.isFocused && node.isEditable) return node
+            for (i in 0 until node.childCount) node.getChild(i)?.let(todo::add)
+        }
+        return null
+    }
 
     private fun refusePasswords(editor: Editor) {
-        val password = focusedField()?.isPassword == true ||
-            Build.VERSION.SDK_INT >= 33 && editor is Editor.Keyboard && isPassword(editor.info.inputType)
+        val password = if (Build.VERSION.SDK_INT >= 33 && editor is Editor.Keyboard) {
+            isPassword(editor.info.inputType) || service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.isPassword == true
+        } else {
+            editor is Editor.Node && editor.node.isPassword
+        }
         if (password) {
             throw PhoneException(
                 "This is a password field, and only the user may fill those in. Use ask_user to have them do it.",
@@ -191,20 +241,29 @@ class Typist(private val service: PilotService) {
 
     private suspend fun insert(node: AccessibilityNodeInfo, text: String) {
         val clean = if (node.isMultiLine) text else text.replace('\n', ' ')
+        // Browsers paste into the field that really has the focus, which their description of the page can be late to show.
+        if (isInWebPage(node) && paste(node, clean)) return
         val (old, start, end) = contents(node)
         val whole = old.replaceRange(start, end, clean)
         if (setText(node, whole)) {
-            select(node, start + clean.length, start + clean.length)
+            moveTo(node, start + clean.length, start + clean.length)
             return
         }
         // Some fields only accept text that is pasted.
-        val clipboard = service.getSystemService(ClipboardManager::class.java)
-        clipboard.setPrimaryClip(ClipData.newPlainText("", clean))
-        delay(100)
-        if (!node.performAction(AccessibilityNodeInfo.ACTION_PASTE)) {
-            throw PhoneException("This field didn't accept the text. Try the on-screen keyboard instead.")
-        }
+        if (!paste(node, clean)) throw PhoneException("This field didn't accept the text. Try the on-screen keyboard instead.")
     }
+
+    private suspend fun paste(node: AccessibilityNodeInfo, text: String): Boolean {
+        val old = contents(node)
+        service.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", text))
+        delay(100)
+        val done = node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+        val looksTheSame = old.first.replaceRange(old.second, old.third, text) == old.first
+        if (done) catchUp(node) { contents(node).let { if (looksTheSame) it != old else it.first != old.first } }
+        return done
+    }
+
+    private fun isInWebPage(node: AccessibilityNodeInfo) = node.extras.containsKey("AccessibilityNodeInfo.chromeRole")
 
     private suspend fun press(node: AccessibilityNodeInfo, combo: KeyCombo) {
         val (text, start, end) = contents(node)
@@ -219,13 +278,13 @@ class Typist(private val service: PilotService) {
             }
             Key.BACKSPACE -> if (start == end && start == 0) true else {
                 val from = if (start == end) start - 1 else start
-                setText(node, text.removeRange(from, end)).also { select(node, from, from) }
+                setText(node, text.removeRange(from, end)).also { moveTo(node, from, from) }
             }
             Key.DELETE -> if (start == end && end == text.length) true else {
                 val to = if (start == end) end + 1 else end
-                setText(node, text.removeRange(start, to)).also { select(node, start, start) }
+                setText(node, text.removeRange(start, to)).also { moveTo(node, start, start) }
             }
-            Key.A -> select(node, 0, text.length)
+            Key.A -> moveTo(node, 0, text.length)
             Key.C -> node.performAction(AccessibilityNodeInfo.ACTION_COPY)
             Key.X -> node.performAction(AccessibilityNodeInfo.ACTION_CUT)
             Key.V -> node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
@@ -233,15 +292,14 @@ class Typist(private val service: PilotService) {
                 insert(node, " ")
                 true
             }
-            Key.LEFT -> select(node, (start - 1).coerceAtLeast(0), (start - 1).coerceAtLeast(0))
-            Key.RIGHT -> select(node, (end + 1).coerceAtMost(text.length), (end + 1).coerceAtMost(text.length))
-            Key.LINE_START -> select(node, 0, 0)
-            Key.LINE_END -> select(node, text.length, text.length)
+            Key.LEFT -> moveTo(node, (start - 1).coerceAtLeast(0), (start - 1).coerceAtLeast(0))
+            Key.RIGHT -> moveTo(node, (end + 1).coerceAtMost(text.length), (end + 1).coerceAtMost(text.length))
+            Key.LINE_START -> moveTo(node, 0, 0)
+            Key.LINE_END -> moveTo(node, text.length, text.length)
             Key.ESCAPE -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
             else -> false
         }
-        if (!done) throw PhoneException("That key doesn't work in this field on this version of Android.")
-        node.refresh()
+        if (!done) throw PhoneException("That key doesn't work in this field. Tap it on the on-screen keyboard instead.")
     }
 
     /** The field's text and the selected range, which is empty when there is only a cursor. */
@@ -253,18 +311,35 @@ class Typist(private val service: PilotService) {
         return Triple(text, minOf(a, b), maxOf(a, b))
     }
 
-    private fun setText(node: AccessibilityNodeInfo, text: String) = node.performAction(
-        AccessibilityNodeInfo.ACTION_SET_TEXT,
-        Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) },
-    )
+    private suspend fun setText(node: AccessibilityNodeInfo, text: String): Boolean {
+        val old = contents(node).first
+        val done = node.performAction(
+            AccessibilityNodeInfo.ACTION_SET_TEXT,
+            Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) },
+        )
+        // Any change will do, because some fields put what they are given in another form.
+        if (done && text != old) catchUp(node) { contents(node).first != old }
+        return done
+    }
 
-    private fun select(node: AccessibilityNodeInfo, start: Int, end: Int) = node.performAction(
-        AccessibilityNodeInfo.ACTION_SET_SELECTION,
-        Bundle().apply {
-            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start)
-            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, end)
-        },
-    )
+    /** Moves the cursor, or selects a part of the text. */
+    private suspend fun moveTo(node: AccessibilityNodeInfo, start: Int, end: Int): Boolean {
+        val done = node.performAction(
+            AccessibilityNodeInfo.ACTION_SET_SELECTION,
+            Bundle().apply {
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start)
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, end)
+            },
+        )
+        if (done) catchUp(node) { contents(node).let { it.second == start && it.third == end } }
+        return done
+    }
+
+    /** Fields report a change a moment after it was made, web pages the latest, and the next key builds on that report. */
+    private suspend fun catchUp(node: AccessibilityNodeInfo, isThere: () -> Boolean) {
+        val giveUpAt = SystemClock.uptimeMillis() + if (isInWebPage(node)) 5_000 else 1_000
+        while (!isThere() && SystemClock.uptimeMillis() < giveUpAt) delay(50)
+    }
 
     // endregion
 

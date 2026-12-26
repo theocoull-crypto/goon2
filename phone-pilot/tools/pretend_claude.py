@@ -262,7 +262,7 @@ def serve(folder, brain, port):
             return False
 
         def do_GET(self):
-            if self.path == "/touch":
+            if self.path.partition("?")[0] == "/touch":
                 self.reply(200, TOUCH_PAGE, "text/html")
             elif self.path.startswith("/v1/models/") and self.allowed():
                 name = self.path.split("?")[0].rsplit("/", 1)[1]

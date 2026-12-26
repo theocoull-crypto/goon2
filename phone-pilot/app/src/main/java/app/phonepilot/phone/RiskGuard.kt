@@ -8,16 +8,20 @@ package app.phonepilot.phone
  */
 object RiskGuard {
     private val verbs = listOf(
-        "send", "pay", "buy", "purchase", "order now", "place order", "place your order", "submit order",
+        "send", "submit", "pay", "buy", "purchase", "order now", "place order", "place your order",
         "complete order", "complete purchase", "confirm order", "confirm purchase", "confirm payment",
         "confirm and pay", "check ?out", "subscribe", "start (free )?trial", "transfer", "donate", "bid", "place bid",
         "book now", "reserve", "delete", "erase", "empty trash", "empty bin", "uninstall", "factory reset",
-        "reset (all|settings|app|network|options)", "call", "video call", "voice call", "post", "publish", "tweet", "unfollow", "block",
+        "reset (all|settings|app|network|options)", "clear (app |browsing )?(storage|data|history)", "call", "video call", "voice call", "post", "publish", "tweet", "unfollow", "block",
     )
     private val risky = Regex("(${verbs.joinToString("|")})\\b.*", RegexOption.IGNORE_CASE)
 
     /** Labels that only count when nothing follows, among them the buttons of Android's permission questions. */
-    private val riskyAlone = setOf("install", "dial", "allow", "always allow", "while using the app", "only this time")
+    private val riskyAlone = setOf(
+        "confirm", "dial", "install", "install anyway", "install now", "allow", "allow all", "always allow",
+        "always allow all", "allow all the time", "allow limited access", "allow only while using the app",
+        "while using the app", "only this time",
+    )
 
     /** Labels that start like a risky one but only open something. */
     private val harmless = Regex(

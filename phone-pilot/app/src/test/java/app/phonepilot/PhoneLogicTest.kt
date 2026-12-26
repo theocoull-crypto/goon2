@@ -90,11 +90,12 @@ class PhoneLogicTest {
             "Send", "send message", "Send SMS", "Pay £12.50", "Pay now", "Buy now", "Place your order", "Delete", "Delete 3 items",
             "Call", "Call Sam", "Video call", "Post", "Uninstall", "Confirm payment", "Checkout", "Check out", "Subscribe", "Erase all data",
             "Allow", "While using the app", "Only this time", "Install", "dial", "Reset all settings",
+            "Submit", "Submit order", "Confirm", "Install anyway", "Allow all the time", "Clear storage", "Clear browsing data",
         )
         val harmless = listOf(
             "Calls", "Call history", "Posts", "Posted yesterday", "Deleted items", "Sender", "Payment methods", "Settings", "OK", "Search",
             "Buyers' guide", "Callum", "Don't allow", "Allow all cookies", "Installed", "Dial pad", "Reset filters", "Send feedback", "Subscribers", "Postcode", "", "  ", null,
-            "Send me the photos from last night when you get a chance please",
+            "Send me the photos from last night when you get a chance please", "Submitted", "Confirmed", "Clear", "Clear search",
         )
         for (label in risky) assertTrue("$label", RiskGuard.isRisky(label))
         for (label in harmless) assertFalse("$label", RiskGuard.isRisky(label))

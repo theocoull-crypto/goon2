@@ -130,8 +130,9 @@ object Pilot {
                     agent.run(text)
                 }
                 log(LogLine.Kind.CLAUDE, outcome.message)
-                finish(outcome.message, canReply = outcome is Outcome.Finished)
-                alerts.showFinished(outcome.message)
+                val finished = outcome is Outcome.Finished
+                finish(outcome.message, canReply = finished)
+                if (finished) alerts.showFinished(outcome.message) else alerts.showProblem(outcome.message)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -140,7 +141,7 @@ object Pilot {
                 val problem = if (e is PhoneException) e.message.orEmpty() else FriendlyError.describe(e)
                 log(LogLine.Kind.PROBLEM, problem)
                 finish(problem, canReply = FriendlyError.isTemporary(e))
-                alerts.showFinished(problem)
+                alerts.showProblem(problem)
             }
         }
     }

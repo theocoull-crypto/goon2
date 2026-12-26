@@ -3,6 +3,7 @@ package app.phonepilot.phone
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
+import android.accessibilityservice.InputMethod
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -14,6 +15,8 @@ import android.os.SystemClock
 import android.view.Display
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
+import android.view.inputmethod.EditorInfo
+import androidx.annotation.RequiresApi
 import app.phonepilot.Pilot
 import app.phonepilot.R
 import app.phonepilot.ui.Overlay
@@ -40,6 +43,11 @@ class PilotService : AccessibilityService() {
     /** When something on the screen last changed, on the [SystemClock.uptimeMillis] clock. */
     @Volatile
     var lastChange = 0L
+        private set
+
+    /** When a text field last got the keyboard, on the same clock. Known on Android 13 and later. */
+    @Volatile
+    var lastInputStart = 0L
         private set
 
     private val pictures = Executors.newSingleThreadExecutor()
@@ -114,6 +122,13 @@ class PilotService : AccessibilityService() {
     }
 
     override fun onInterrupt() = Unit
+
+    @RequiresApi(33)
+    override fun onCreateInputMethod(): InputMethod = object : InputMethod(this) {
+        override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
+            lastInputStart = SystemClock.uptimeMillis()
+        }
+    }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN) return false
