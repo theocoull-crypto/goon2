@@ -238,6 +238,23 @@ class AgentTest {
     }
 
     @Test
+    fun `allowing one button does not allow the next one`() = Setup(
+        PretendClaude(
+            says(act("left_click", "coordinate" to listOf(5, 5))),
+            says(act("left_click", "coordinate" to listOf(5, 5))),
+            says(act("left_click", "coordinate" to listOf(6, 6))),
+            says(text("Done.")),
+        ),
+        phone = PretendPhone(labels = mapOf((5 to 5) to "Delete", (6 to 6) to "Send")),
+        person = Person(approvals = ArrayDeque(listOf(Approval.Allowed, Approval.Declined))),
+    ).check {
+        agent.run("Delete it")
+        // Tapping the same button again belongs to the same step, for example when the first tap missed.
+        assertEquals(listOf("Tap “Delete” in Chat", "Tap “Send” in Chat"), person.asked)
+        assertEquals(listOf("tap 5 5", "tap 5 5"), acts)
+    }
+
+    @Test
     fun `asks before Return sends a message, even as a line break`() = Setup(
         PretendClaude(
             says(act("type", "text" to "On my way\n")),

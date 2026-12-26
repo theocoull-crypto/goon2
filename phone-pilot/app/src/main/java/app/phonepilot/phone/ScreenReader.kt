@@ -148,8 +148,23 @@ class ScreenReader(private val service: PilotService) {
         if (window.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) return null
         val path = window.root?.let { pathTo(it, x, y) } ?: return null
         val control = path.lastOrNull { it.isClickable || it.isCheckable || it.isEditable } ?: path.last()
+        val label = ownText(control) ?: textInside(control) ?: ownText(path.last())
         val app = if (window.type == AccessibilityWindowInfo.TYPE_APPLICATION) appName(path.first()) else null
-        return Control(ownText(control) ?: textInside(control) ?: ownText(path.last()), app)
+        return Control(label, app, androidQuestion(path.first()))
+    }
+
+    /** The question in one of Android's own windows for permissions and installs, which are apps with obscure names. */
+    private fun androidQuestion(root: AccessibilityNodeInfo): String? {
+        val owner = root.packageName?.toString().orEmpty()
+        if (!owner.endsWith("permissioncontroller") && !owner.endsWith("packageinstaller")) return null
+        val texts = ArrayList<String>()
+        fun look(node: AccessibilityNodeInfo) {
+            if (!node.isVisibleToUser) return
+            if (!node.isClickable) ownText(node)?.let(texts::add)
+            for (i in 0 until node.childCount) node.getChild(i)?.let(::look)
+        }
+        look(root)
+        return texts.distinct().joinToString(" ").clean()?.take(MAX_QUESTION)
     }
 
     /** The text field at a point, or null when there is something else. */
@@ -197,6 +212,7 @@ class ScreenReader(private val service: PilotService) {
     private companion object {
         const val MAX_LINES = 250
         const val MAX_TEXT = 300
+        const val MAX_QUESTION = 160
 
         fun AccessibilityWindowInfo.bounds() = Rect().also(::getBoundsInScreen)
     }

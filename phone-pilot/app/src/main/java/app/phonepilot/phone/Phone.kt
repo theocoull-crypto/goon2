@@ -10,7 +10,12 @@ class Shot(
 )
 
 /** A button or other control on the screen, as far as it can be read. */
-data class Control(val label: String?, val app: String?)
+data class Control(
+    val label: String?,
+    val app: String?,
+    /** What Android itself is asking there, for example "Allow Camera to record audio?" */
+    val question: String? = null,
+)
 
 /** Something could not be done on the phone. The message is written for Claude, which reads it as the tool result. */
 class PhoneException(message: String) : Exception(message)

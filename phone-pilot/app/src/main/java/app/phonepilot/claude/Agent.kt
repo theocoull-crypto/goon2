@@ -83,7 +83,7 @@ class Agent(
     /** Actions Claude asked for that have no result yet. Only non-empty after the user stopped a task halfway. */
     private var unanswered: List<BetaToolUseBlock> = emptyList()
     private var step = 0
-    private var approvedThroughStep = -1
+    private var permit: Permit? = null
     private var imageBytes = 0L
 
     var spend = Spend()
@@ -339,7 +339,7 @@ class Agent(
             }
             "confirm_action" -> return when (val approval = human.approve(args.text("action"))) {
                 Approval.Allowed -> {
-                    approvedThroughStep = step + STEPS_PER_APPROVAL
+                    permit = Permit(null, step + STEPS_PER_APPROVAL)
                     Result("The user allowed it. Go ahead.")
                 }
                 Approval.Declined -> Result("The user did not allow it. Don't do it.")
@@ -371,16 +371,21 @@ class Agent(
     private suspend fun guardTap(x: Int, y: Int): String? {
         val control = phone.controlAt(x, y)
         val label = control?.label?.trim()?.ifEmpty { null }
-        guard(label, "Tap “$label”" + control?.app?.let { " in $it" }.orEmpty())
+        val where = control?.question?.let { " to answer “$it”" } ?: control?.app?.let { " in $it" }
+        guard(label, "Tap “$label”${where.orEmpty()}")
         return label
     }
 
-    /** Asks the user before a button that sends, spends or deletes, unless they have just allowed such a step. */
+    /** What the user has allowed for the next few steps: one [action], or with null whatever Claude described to them. */
+    private class Permit(val action: String?, val throughStep: Int)
+
+    /** Asks the user before a button that sends, spends or deletes, unless they have just allowed that. */
     private suspend fun guard(label: String?, action: String) {
-        if (!askFirst || !RiskGuard.isRisky(label) || step <= approvedThroughStep) return
+        if (!askFirst || !RiskGuard.isRisky(label)) return
+        permit?.let { if (step <= it.throughStep && (it.action == null || it.action == action)) return }
         when (val approval = human.approve(action)) {
             Approval.Allowed -> {
-                approvedThroughStep = step + STEPS_PER_APPROVAL
+                permit = Permit(action, step + STEPS_PER_APPROVAL)
                 // The question may have covered the button or closed a menu.
                 phone.settle(quick = true)
             }
