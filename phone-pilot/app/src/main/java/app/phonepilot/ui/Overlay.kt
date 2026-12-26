@@ -143,7 +143,11 @@ class Overlay(private val service: PilotService) {
     // endregion
 
     private abstract inner class Pane {
-        protected val context: Context = ContextThemeWrapper(service, R.style.Theme_PhonePilot)
+        // With its own copy of the phone's settings. The support library remembers colours for as long as the service
+        // lives, so after a switch to dark mode and back it would hand out the dark ones.
+        protected val context: Context = ContextThemeWrapper(service, R.style.Theme_PhonePilot).apply {
+            applyOverrideConfiguration(Configuration(service.resources.configuration))
+        }
         protected val inflater: LayoutInflater = LayoutInflater.from(context)
         abstract val view: View
         abstract val params: LayoutParams

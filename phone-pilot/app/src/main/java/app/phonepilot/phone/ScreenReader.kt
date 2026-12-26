@@ -38,6 +38,12 @@ class ScreenReader(private val service: PilotService) {
             else -> null
         }
 
+        /**
+         * True beside an open menu or dialog, where a touch does nothing except perhaps close it. Android leaves out the
+         * windows behind it, because they can't be touched at the moment.
+         */
+        fun isBesideMenu(x: Int, y: Int) = apps.isNotEmpty() && windowAt(x, y) == null
+
         /** The window in front at a point: an app, or for example a notification that has just come in over it. */
         private fun windowAt(x: Int, y: Int) = places.firstOrNull { (_, bounds) -> bounds.contains(x, y) }
     }

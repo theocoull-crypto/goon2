@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings as SystemSettings
+import android.text.TextUtils
 import android.view.View
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -70,6 +71,7 @@ class MainActivity : AppCompatActivity() {
             views.examples.addView(
                 Chip(this).apply {
                     text = example
+                    ellipsize = TextUtils.TruncateAt.END
                     setOnClickListener {
                         views.task.setText(example)
                         views.task.setSelection(example.length)

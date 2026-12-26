@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.view.Display
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import app.phonepilot.phone.KeyCombo.Key
 import java.io.ByteArrayOutputStream
@@ -208,15 +209,23 @@ class AndroidPhone(private val service: PilotService) : Phone {
         service.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY).getRealSize(it)
     }
 
-    override suspend fun tap(x: Int, y: Int) = fingers.tap(targetInField(x, y))
+    override suspend fun tap(x: Int, y: Int) = tap(x, y, fingers::tap)
 
-    override suspend fun doubleTap(x: Int, y: Int) = fingers.doubleTap(targetInField(x, y))
+    override suspend fun doubleTap(x: Int, y: Int) = tap(x, y, fingers::doubleTap)
 
-    /** Like [target], for touches that open the keyboard when they land on a text field. */
-    private suspend fun targetInField(x: Int, y: Int): PointF {
+    private suspend fun tap(x: Int, y: Int, touch: suspend (PointF) -> Unit) {
         val at = target(x, y)
-        typist.aboutToTouch(ask(LABEL_MS) { reader.fieldAt(at.x.toInt(), at.y.toInt()) })
-        return at
+        val besideMenu = reader.layout().isBesideMenu(at.x.toInt(), at.y.toInt())
+        val field = ask(LABEL_MS) { reader.fieldAt(at.x.toInt(), at.y.toInt()) }
+        val focus = if (field == null) null else ask(LABEL_MS) { service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) }
+        typist.aboutToTouch(field, focus)
+        touch(at)
+        if (besideMenu) {
+            throw PhoneException(
+                "This was beside the open menu or dialog, so at most it closed that and did nothing else. Take a " +
+                    "screenshot to see where things are now.",
+            )
+        }
     }
 
     override suspend fun longPress(x: Int, y: Int, dropX: Int?, dropY: Int?) {

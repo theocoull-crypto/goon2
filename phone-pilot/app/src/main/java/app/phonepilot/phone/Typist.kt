@@ -24,15 +24,19 @@ import kotlinx.coroutines.delay
  */
 class Typist(private val service: PilotService) {
 
-    private class Tapped(val field: AccessibilityNodeInfo, val at: Long)
+    /** @param before what had the focus until then */
+    private class Tapped(val field: AccessibilityNodeInfo, val before: AccessibilityNodeInfo?, val at: Long)
 
     /** The field Claude has just tapped, unless it had the keyboard already. */
     @Volatile
     private var tapped: Tapped? = null
 
-    /** Call this just before touching the screen, with the text field at that point, if there is one. */
-    fun aboutToTouch(field: AccessibilityNodeInfo?) {
-        tapped = field?.takeIf { !it.isFocused }?.let { Tapped(it, SystemClock.uptimeMillis()) }
+    /**
+     * Call this just before touching the screen, with the text field at that point, if there is one, and what has the
+     * focus until now.
+     */
+    fun aboutToTouch(field: AccessibilityNodeInfo?, focus: AccessibilityNodeInfo?) {
+        tapped = field?.takeIf { !it.isFocused }?.let { Tapped(it, focus, SystemClock.uptimeMillis()) }
     }
 
     suspend fun type(text: String) {
@@ -113,15 +117,32 @@ class Typist(private val service: PilotService) {
         while (true) {
             val late = SystemClock.uptimeMillis() > giveUpAt
             if (Build.VERSION.SDK_INT >= 33) {
-                if (late || service.lastInputStart > tapped.at) return null
+                if (service.lastInputStart > tapped.at && !stayedBefore(tapped)) return null
             } else {
                 // A field that is gone has opened another screen, such as a search page.
                 if (!tapped.field.refresh()) return null
                 if (tapped.field.isFocused || late && isInWebPage(tapped.field)) return tapped.field
-                if (late) return null
+            }
+            if (late) {
+                if (!stayedBefore(tapped)) return null
+                throw PhoneException(
+                    "Not done, because the field you tapped didn't get the keyboard. It is still in the field that had it " +
+                        "before. Take a screenshot to see why.",
+                )
             }
             delay(50)
         }
+    }
+
+    /**
+     * True when the keyboard is still in the field that had it before the tap, so that typing would change that one. It
+     * can happen when something else catches the tap.
+     */
+    private fun stayedBefore(tapped: Tapped): Boolean {
+        // Browsers give the focus to the page as a whole, which doesn't tell which field in it is meant.
+        val before = tapped.before?.takeIf { it.isEditable && it != tapped.field } ?: return false
+        return service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) == before &&
+            tapped.field.refresh() && !tapped.field.isFocused
     }
 
     @RequiresApi(33)

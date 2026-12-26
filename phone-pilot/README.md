@@ -3,6 +3,8 @@
 An Android app that lets Claude use your phone. You type a task, such as "set an alarm for 7:30 tomorrow". Claude looks
 at the screen, taps, swipes, types and opens apps until it is done, much like Claude's computer use on a PC.
 
+![You type a task, Claude does it with a Stop button always in view, and it asks before it sends a message](docs/screens.png)
+
 **Download: [dist/PhonePilot-1.0.apk](dist/PhonePilot-1.0.apk)** (Android 11 or newer)
 
 This is an unofficial app. It is not made by Anthropic.
