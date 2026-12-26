@@ -11,6 +11,7 @@ import com.anthropic.models.beta.messages.BetaOutputConfig
 import com.anthropic.models.beta.messages.BetaThinkingConfigAdaptive
 import com.anthropic.models.beta.messages.MessageCreateParams
 import java.time.Duration
+import kotlin.concurrent.thread
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -102,7 +103,7 @@ class ClaudeApi(
     private fun thinking(display: BetaThinkingConfigAdaptive.Display) =
         BetaThinkingConfigAdaptive.builder().display(display).build()
 
-    override fun close() = client.close()
+    override fun close() = close(client)
 
     companion object {
         private fun client(apiKey: String, baseUrl: String?): AnthropicClient = AnthropicOkHttpClient.builder()
@@ -111,13 +112,21 @@ class ClaudeApi(
             .timeout(Duration.ofMinutes(5))
             .build()
 
+        /**
+         * Closes the connection on a thread of its own. An encrypted connection says goodbye to the server when it is
+         * closed, and Android ends apps that use the network on the main thread.
+         */
+        private fun close(client: AnthropicClient) {
+            thread(name = "close-connection") { client.close() }
+        }
+
         /** Checks a key by asking for a model's details, which is free. Throws the API's error when it doesn't work. */
         suspend fun check(apiKey: String, model: ClaudeModel, baseUrl: String?) {
             val client = client(apiKey, baseUrl)
             try {
                 runInterruptible(Dispatchers.IO) { client.models().retrieve(model.id) }
             } finally {
-                client.close()
+                close(client)
             }
         }
     }
