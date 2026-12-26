@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Phone Pilot</string>
+    <string name="service_label">Phone Pilot</string>
+    <string name="service_summary">Lets Claude see and use this phone while a task you started is running</string>
+    <string name="service_description">Phone Pilot uses this to carry out the tasks you type in the app. While a task is running it takes pictures of your screen, reads the text on it, and taps, swipes and types for you. Pictures and text go to Anthropic\'s Claude, using your own API key, and nowhere else.\n\nIt does nothing while no task is running. You can stop a task at any time with the red Stop button, the volume-down key, or by turning off the screen.</string>
+
+    <!-- Main screen -->
+    <string name="task_title">What should Claude do?</string>
+    <string name="task_hint">For example: set an alarm for 7:30 tomorrow</string>
+    <string name="start">Start</string>
+    <string name="stop">Stop</string>
+    <string name="settings">Settings</string>
+    <string name="activity_title">Activity</string>
+    <string name="activity_empty">What Claude does will be listed here.</string>
+    <string name="share">Share</string>
+    <string name="share_title">Share activity</string>
+    <string name="spend">About $%1$.2f so far, %2$,d tokens</string>
+    <string name="type_a_task">Type what Claude should do first.</string>
+    <string name="finish_setup">Finish the setup steps first.</string>
+    <string-array name="examples">
+        <item>Set an alarm for 7:30 tomorrow</item>
+        <item>What\'s using most of my storage?</item>
+        <item>Turn on dark mode</item>
+        <item>Find the opening hours of the nearest pharmacy</item>
+    </string-array>
+
+    <!-- Setup -->
+    <string name="setup_title">Set up</string>
+    <string name="setup_key_title">Add your Claude API key</string>
+    <string name="setup_key_text">You get one from Anthropic and pay for what you use. It is separate from a Claude Pro or Max plan.</string>
+    <string name="setup_key_button">Add key</string>
+    <string name="setup_control_title">Turn on phone control</string>
+    <string name="setup_control_text">In the list that opens, tap Phone Pilot and switch it on. On some phones it is under Installed apps or Downloaded apps.</string>
+    <string name="setup_control_button">Turn on</string>
+    <string name="setup_blocked_text">Does Android say it is a restricted setting? Open App info, tap the three dots at the top right, then Allow restricted settings. Then turn it on again.</string>
+    <string name="setup_blocked_button">App info</string>
+    <string name="setup_alerts_title">Allow notifications</string>
+    <string name="setup_alerts_text">So you hear when Claude has a question or is finished. Optional.</string>
+    <string name="setup_alerts_button">Allow</string>
+    <string name="setup_skip">Skip</string>
+    <string name="done">Done</string>
+    <string name="not_done">Not done yet</string>
+
+    <!-- API key -->
+    <string name="key_title">Claude API key</string>
+    <string name="key_steps">1. Open the key page and sign in or make an account.\n2. Under Billing, add some credit.\n3. Under API keys, tap Create key. If it asks how to connect, choose Somewhere else. For Scope, choose a workspace such as Default, not Organization.\n4. Copy the key and paste it here.</string>
+    <string name="key_open">Open key page</string>
+    <string name="key_hint">Paste your key</string>
+    <string name="key_save">Save</string>
+    <string name="key_checking">Checking the key…</string>
+    <string name="key_empty">Paste your key first.</string>
+    <string name="key_save_anyway">Save anyway</string>
+    <string name="key_saved">The key works and is saved.</string>
+    <string name="cancel">Cancel</string>
+
+    <!-- Settings -->
+    <string name="settings_key_none">No key added</string>
+    <string name="settings_key_ends">Saved, ends in %1$s</string>
+    <string name="settings_change">Change</string>
+    <string name="settings_remove">Remove</string>
+    <string name="settings_model">Claude model</string>
+    <string name="model_opus">Opus 5.6: most dependable. Roughly 20 cents for a 10-step task.</string>
+    <string name="model_sonnet">Sonnet 5.6: about half the price of Opus.</string>
+    <string name="model_haiku">Haiku 5.5: roughly 1 cent for a 10-step task, but makes more mistakes.</string>
+    <string name="settings_safety">Safety</string>
+    <string name="settings_ask">Ask before final steps</string>
+    <string name="settings_ask_text">Claude asks you before it sends, calls, buys or deletes something. Leave this on unless you are watching.</string>
+    <string name="settings_steps">Check in with me</string>
+    <string name="settings_steps_choice">After %1$d steps</string>
+    <string name="settings_busy">Stop the running task to change settings.</string>
+    <string name="settings_about">Good to know</string>
+    <string name="settings_about_text">To stop Claude: tap the red Stop button, press volume down, or turn off the screen.\n\nWhile a task runs, pictures of your screen are sent to Anthropic. Close anything you don\'t want seen before you start. Anthropic keeps API data for 30 days with these models.\n\nIf Claude declines a harmless task, another Claude model may take over.\n\nClaude never types into password fields. It will ask you to do that part.\n\nPhone Pilot is not made by Anthropic. Version %1$s.</string>
+
+    <!-- While a task runs -->
+    <string name="status_starting">Starting…</string>
+    <string name="status_thinking">Thinking…</string>
+    <string name="status_waiting">Claude has a question. Tap to see it.</string>
+    <string name="card_question">Claude asks</string>
+    <string name="card_approve">Allow Claude to do this?</string>
+    <string name="card_keep_going">Still working</string>
+    <string name="card_result">Claude</string>
+    <string name="keep_going_question">That was %1$d steps and the task isn\'t finished. Should Claude keep going?</string>
+    <string name="keep_going">Keep going</string>
+    <string name="stop_here">Stop here</string>
+    <string name="allow">Allow</string>
+    <string name="dont_allow">Don\'t allow</string>
+    <string name="reply_hint">Type a reply</string>
+    <string name="send_reply">Send reply</string>
+    <string name="hide">Hide</string>
+    <string name="stop_task">Stop task</string>
+    <string name="stopped">Stopped.</string>
+    <string name="stopped_volume_key">Stopped with the volume-down key.</string>
+    <string name="stopped_screen_off">Stopped because the screen was turned off.</string>
+    <string name="stopped_service_off">Stopped because phone control was switched off.</string>
+
+    <!-- Notifications -->
+    <string name="channel_working">Running task</string>
+    <string name="channel_attention">Questions and results</string>
+    <string name="alert_working">Claude is using your phone</string>
+    <string name="alert_working_text">Press volume down to stop.</string>
+    <string name="alert_question">Claude has a question</string>
+    <string name="alert_finished">Claude is finished</string>
+</resources>
