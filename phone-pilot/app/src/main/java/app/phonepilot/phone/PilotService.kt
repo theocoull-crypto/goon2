@@ -93,9 +93,10 @@ class PilotService : AccessibilityService() {
     private fun disconnect() {
         if (_current.value !== this) return
         _current.value = null
+        // First, because Android doesn't let a service that is being switched off show anything.
+        overlay.close()
         Pilot.onServiceOff()
         unregisterReceiver(screenEvents)
-        overlay.close()
     }
 
     fun isLocked() = getSystemService(KeyguardManager::class.java).isKeyguardLocked

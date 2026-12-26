@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A slowly blinking dot. A spinner would redraw all the time, which makes slow phones slow to stop. -->
+<animation-list xmlns:android="http://schemas.android.com/apk/res/android"
+    android:oneshot="false">
+    <item android:duration="800">
+        <shape android:shape="oval">
+            <size
+                android:width="10dp"
+                android:height="10dp" />
+            <solid android:color="?colorPrimary" />
+        </shape>
+    </item>
+    <item android:duration="800">
+        <shape android:shape="oval">
+            <size
+                android:width="10dp"
+                android:height="10dp" />
+            <solid android:color="?colorPrimaryContainer" />
+        </shape>
+    </item>
+</animation-list>

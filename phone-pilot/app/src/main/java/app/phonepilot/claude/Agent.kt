@@ -404,7 +404,8 @@ class Agent(
         /** What the API puts in place of a note that was cut off. */
         const val INTERRUPTED_NOTE = "This part of the response was interrupted before it finished."
         const val BLOCKED_NOTE =
-            "The picture is black, most likely because this app blocks screenshots. Use read_screen to see what is there."
+            "The picture is black, because this app blocks screenshots or is still opening. Use read_screen to see what " +
+                "is there."
 
         /** Tools whose result already shows Claude the screen. */
         val LOOKING = setOf("screenshot", "zoom", "read_screen")

@@ -255,11 +255,17 @@ class Typist(private val service: PilotService) {
 
     private suspend fun paste(node: AccessibilityNodeInfo, text: String): Boolean {
         val old = contents(node)
+        val looksTheSame = old.text.replaceRange(old.start, old.end, text) == old.text
+        val cursor = old.start + text.length
         service.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", text))
         delay(100)
         val done = node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
-        val looksTheSame = old.first.replaceRange(old.second, old.third, text) == old.first
-        if (done) catchUp(node) { contents(node).let { if (looksTheSame) it != old else it.first != old.first } }
+        // The text and the cursor are reported one after the other. Pages may also put what is entered in another form.
+        if (done) catchUp(node) {
+            val now = contents(node)
+            (now.text != old.text || looksTheSame) &&
+                now.start == now.end && (now.start == cursor || now.start != old.start)
+        }
         return done
     }
 
@@ -302,23 +308,27 @@ class Typist(private val service: PilotService) {
         if (!done) throw PhoneException("That key doesn't work in this field. Tap it on the on-screen keyboard instead.")
     }
 
-    /** The field's text and the selected range, which is empty when there is only a cursor. */
-    private fun contents(node: AccessibilityNodeInfo): Triple<String, Int, Int> {
+    /** A field's text and the selected range, which is empty when there is only a cursor. */
+    private data class Contents(val text: String, val start: Int, val end: Int)
+
+    private fun contents(node: AccessibilityNodeInfo): Contents {
         node.refresh()
         val text = if (node.isShowingHintText) "" else node.text?.toString().orEmpty()
-        val a = node.textSelectionStart.takeIf { it in 0..text.length } ?: text.length
-        val b = node.textSelectionEnd.takeIf { it in 0..text.length } ?: text.length
-        return Triple(text, minOf(a, b), maxOf(a, b))
+        val a = node.textSelectionStart
+        val b = node.textSelectionEnd
+        // A range that doesn't fit is unknown, or still that of the text before.
+        val known = a in 0..text.length && b in 0..text.length
+        return if (known) Contents(text, minOf(a, b), maxOf(a, b)) else Contents(text, text.length, text.length)
     }
 
     private suspend fun setText(node: AccessibilityNodeInfo, text: String): Boolean {
-        val old = contents(node).first
+        val old = contents(node).text
         val done = node.performAction(
             AccessibilityNodeInfo.ACTION_SET_TEXT,
             Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) },
         )
         // Any change will do, because some fields put what they are given in another form.
-        if (done && text != old) catchUp(node) { contents(node).first != old }
+        if (done && text != old) catchUp(node) { contents(node).text != old }
         return done
     }
 
@@ -331,7 +341,7 @@ class Typist(private val service: PilotService) {
                 putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, end)
             },
         )
-        if (done) catchUp(node) { contents(node).let { it.second == start && it.third == end } }
+        if (done) catchUp(node) { contents(node).let { it.start == start && it.end == end } }
         return done
     }
 

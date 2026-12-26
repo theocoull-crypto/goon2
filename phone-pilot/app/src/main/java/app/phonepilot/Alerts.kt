@@ -41,6 +41,11 @@ class Alerts(private val context: Context) {
 
     fun clear() = manager.cancel(ID)
 
+    /** Removes what is left of a task that was cut off because the app itself was. Results stay until they are read. */
+    fun clearUnfinished() {
+        if (manager.activeNotifications.any { it.id == ID && it.isOngoing }) clear()
+    }
+
     // Without the permission Android drops the notification, which is what a user who declined it wants.
     private fun show(builder: NotificationCompat.Builder) = manager.notify(ID, builder.build())
 

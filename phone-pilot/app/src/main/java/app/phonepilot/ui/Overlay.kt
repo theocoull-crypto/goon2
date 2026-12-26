@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.graphics.PointF
 import android.graphics.Rect
+import android.graphics.drawable.Animatable
 import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -157,8 +158,12 @@ class Overlay(private val service: PilotService) {
         ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL }
 
         fun add() {
-            windows.addView(view, params)
-            added = true
+            try {
+                windows.addView(view, params)
+                added = true
+            } catch (_: WindowManager.BadTokenException) {
+                // The service has just been switched off.
+            }
         }
 
         fun remove() {
@@ -191,6 +196,7 @@ class Overlay(private val service: PilotService) {
         override val params = params(LayoutParams.WRAP_CONTENT)
 
         init {
+            (views.working.drawable as Animatable).start()
             views.stop.setOnClickListener { Pilot.stop(service.getString(R.string.stopped)) }
             makeDraggable()
         }
@@ -199,7 +205,7 @@ class Overlay(private val service: PilotService) {
             val working = state.phase == Phase.WORKING
             val text = if (working) state.status else service.getString(R.string.status_waiting)
             if (views.status.text.toString() != text) views.status.text = text
-            views.progress.isVisible = working
+            views.working.isVisible = working
             // The screen has to stay on while Claude works, but not while it waits for an answer.
             val keepOn = LayoutParams.FLAG_KEEP_SCREEN_ON
             val flags = if (working) params.flags or keepOn else params.flags and keepOn.inv()

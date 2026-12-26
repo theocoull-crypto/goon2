@@ -80,6 +80,7 @@ object Pilot {
     fun attach(context: Context) {
         app = context
         alerts = Alerts(context)
+        alerts.clearUnfinished()
     }
 
     /** Starts a new task. Call it only with the service switched on and an API key saved. */

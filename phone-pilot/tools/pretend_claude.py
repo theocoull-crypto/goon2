@@ -99,7 +99,7 @@ class Conversation:
     def __init__(self, folder, brain):
         self.folder, self.brain = folder, brain
         self.turn, self.ids = 0, itertools.count(1)
-        self.remembered, self.fixed, self.problems = [], None, []
+        self.asked, self.remembered, self.fixed, self.problems = [], [], None, []
 
     def problem(self, text):
         line = f"request {self.turn}: {text}"
@@ -139,7 +139,10 @@ class Conversation:
             self.problem("the system prompt or tools changed")
         self.fixed = fixed
         if without_nulls(messages[: len(self.remembered)]) != self.remembered:
-            self.problem("earlier messages changed")
+            # When the user stops a task while Claude is still answering, the app never gets to see that answer.
+            self.remembered = self.asked
+            if without_nulls(messages[: len(self.asked)]) != self.asked:
+                self.problem("earlier messages changed")
         for message, answer in zip(messages, messages[1:]):
             if message["role"] == "assistant":
                 self.check_results(message, answer)
@@ -176,7 +179,7 @@ class Conversation:
 
     def answer(self, request, headers, size):
         if len(request["messages"]) == 1:
-            self.remembered = []
+            self.asked = self.remembered = []
         self.turn += 1
         self.check(request, headers)
         new = request["messages"][len(self.remembered):]
@@ -200,7 +203,8 @@ class Conversation:
         print("\n".join(lines), flush=True)
 
         content = [self.block(b) for b in self.brain(self.turn, new, shots)]
-        self.remembered = without_nulls(request["messages"] + [{"role": "assistant", "content": content}])
+        self.asked = without_nulls(request["messages"])
+        self.remembered = self.asked + without_nulls([{"role": "assistant", "content": content}])
         calls = any(b["type"] == "tool_use" for b in content)
         return {
             "id": f"msg_{next(self.ids)}", "type": "message", "role": "assistant", "model": request["model"],
