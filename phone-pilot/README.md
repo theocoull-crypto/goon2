@@ -105,3 +105,6 @@ service.
 ./gradlew :app:installMock            # the same app, talking to tools/pretend_claude.py instead of Claude
 python3 tools/touch_check.py /tmp/t   # checks on an emulator that touches land where they are aimed
 ```
+
+The mock version uses plain HTTP, so it can't show problems that only occur with HTTPS. Try the release version, too,
+before you give it to anyone.
