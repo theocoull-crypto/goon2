@@ -7,6 +7,7 @@ import android.graphics.PixelFormat
 import android.graphics.PointF
 import android.graphics.Rect
 import android.graphics.drawable.Animatable
+import android.os.SystemClock
 import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -25,10 +26,12 @@ import app.phonepilot.Question
 import app.phonepilot.R
 import app.phonepilot.databinding.OverlayCardBinding
 import app.phonepilot.databinding.OverlayPillBinding
+import app.phonepilot.phone.PhoneException
 import app.phonepilot.phone.PilotService
 import com.google.android.material.button.MaterialButton
 import kotlin.coroutines.resume
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -126,17 +129,67 @@ class Overlay(private val service: PilotService) {
         }
     }
 
-    /** Runs [block], which touches the screen at a point, and makes sure the touch isn't caught by the overlay. */
+    /**
+     * Runs [block], which touches the screen at a point, and makes sure that the touch reaches the app underneath. A busy
+     * phone can take long to notice that the overlay has stepped aside. A touch the overlay gets instead has no effect,
+     * so it is safe to repeat.
+     */
     suspend fun <T> letTouchThrough(at: PointF, block: suspend () -> T): T {
-        val inTheWay = withContext(Dispatchers.Main.immediate) {
-            listOfNotNull(pill, card).filter { it.covers(at) }.onEach { it.setTouchable(false) }
+        for (pause in STEP_ASIDE_MS) {
+            val touch = OwnTouch(at)
+            val result = steppedAside(touch, pause, block)
+            if (!touch.caught) return result
         }
-        if (inTheWay.isEmpty()) return block()
-        delay(100)
+        throw PhoneException(
+            "Not done, because the box with Phone Pilot's status got the touch instead. Take a screenshot and try again.",
+        )
+    }
+
+    private suspend fun <T> steppedAside(touch: OwnTouch, pause: Long, block: suspend () -> T): T {
         try {
-            return block()
+            val inTheWay = withContext(Dispatchers.Main.immediate) {
+                ownTouch = touch
+                listOfNotNull(pill, card).filter { it.mayCover(touch.at) }.onEach { it.setTouchable(false) }
+            }
+            if (inTheWay.isEmpty()) return block()
+            delay(pause)
+            val result = block()
+            withContext(Dispatchers.Main.immediate) { stepBack(touch) }
+            // Time for the touch to arrive here, in case it was caught.
+            delay(ARRIVAL_MS)
+            return result
         } finally {
-            withContext(NonCancellable + Dispatchers.Main.immediate) { inTheWay.forEach { it.setTouchable(true) } }
+            withContext(NonCancellable + Dispatchers.Main.immediate) { stepBack(touch) }
+        }
+    }
+
+    private fun stepBack(touch: OwnTouch) {
+        touch.finish()
+        pill?.setTouchable(true)
+        card?.setTouchable(true)
+    }
+
+    /** Claude's latest touch. */
+    private var ownTouch: OwnTouch? = null
+
+    private class OwnTouch(val at: PointF) {
+        private val start = SystemClock.uptimeMillis()
+        private var end = Long.MAX_VALUE
+
+        /** Whether the overlay got this touch. */
+        @Volatile
+        var caught = false
+            private set
+
+        fun finish() {
+            end = minOf(end, SystemClock.uptimeMillis())
+        }
+
+        /** Tells this touch from one by the user, whose Stop has to work at any time. It may arrive with some delay. */
+        fun catches(event: MotionEvent): Boolean {
+            val same = event.downTime in start..end && hypot(event.rawX - at.x, event.rawY - at.y) < 2
+            if (same) caught = true
+            return same
         }
     }
 
@@ -149,7 +202,7 @@ class Overlay(private val service: PilotService) {
             applyOverrideConfiguration(Configuration(service.resources.configuration))
         }
         protected val inflater: LayoutInflater = LayoutInflater.from(context)
-        abstract val view: View
+        abstract val view: FloatingFrame
         abstract val params: LayoutParams
         private var added = false
 
@@ -162,6 +215,7 @@ class Overlay(private val service: PilotService) {
         ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL }
 
         fun add() {
+            view.ignore = { ownTouch?.catches(it) == true }
             try {
                 windows.addView(view, params)
                 added = true
@@ -181,11 +235,15 @@ class Overlay(private val service: PilotService) {
 
         fun setTouchable(touchable: Boolean) {
             val flag = LayoutParams.FLAG_NOT_TOUCHABLE
-            params.flags = if (touchable) params.flags and flag.inv() else params.flags or flag
+            val flags = if (touchable) params.flags and flag.inv() else params.flags or flag
+            if (flags == params.flags) return
+            params.flags = flags
             update()
         }
 
-        fun covers(point: PointF): Boolean {
+        fun mayCover(point: PointF): Boolean {
+            // It is about to appear or to change its size.
+            if (!view.isLaidOut || view.isLayoutRequested) return true
             val (left, top) = IntArray(2).also(view::getLocationOnScreen)
             return Rect(left, top, left + view.width, top + view.height).contains(point.x.toInt(), point.y.toInt())
         }
@@ -196,7 +254,7 @@ class Overlay(private val service: PilotService) {
     /** The small status box. It can be dragged out of the way. */
     private inner class Pill : Pane() {
         private val views = OverlayPillBinding.inflate(inflater)
-        override val view: View = views.root
+        override val view: FloatingFrame = views.root
         override val params = params(LayoutParams.WRAP_CONTENT)
 
         init {
@@ -260,7 +318,7 @@ class Overlay(private val service: PilotService) {
     /** A question from Claude, or how the task ended. */
     private inner class Card(val content: Any, state: PilotState) : Pane() {
         private val views = OverlayCardBinding.inflate(inflater)
-        override val view: View = views.root
+        override val view: FloatingFrame = views.root
         override val params = params(
             minOf(service.resources.displayMetrics.widthPixels, dp(520)),
         ).apply { softInputMode = LayoutParams.SOFT_INPUT_ADJUST_RESIZE }
@@ -344,5 +402,11 @@ class Overlay(private val service: PilotService) {
                 }
             }
         }
+    }
+
+    private companion object {
+        /** How long to wait for Android to let touches through, at the first attempt and at the next ones. */
+        val STEP_ASIDE_MS = longArrayOf(100, 400, 1_200)
+        const val ARRIVAL_MS = 200L
     }
 }
