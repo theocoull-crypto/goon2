@@ -16,12 +16,18 @@ This is an unofficial app. It is not made by Anthropic.
 
 1. Open the APK file on your phone.
 2. If Android asks, allow your browser or file app to install unknown apps, then go back and tap **Install**.
-3. If Play Protect warns about an unknown app, tap **More details**, then **Install anyway**.
 
-Google blocks apps from unverified developers in some countries (Brazil, Indonesia, Singapore and Thailand since
-30 September 2026, everywhere during 2027). There, use the
-[advanced flow](https://developer.android.com/developer-verification) in Android's Developer options, or install from a
-computer with `adb install PhonePilot-1.0.apk`.
+Google makes installing an app like this hard on purpose, because scammers also like apps that can operate a whole phone.
+Depending on your phone and country you may see one of these:
+
+- **Play Protect warns about an unknown app:** tap **More details**, then **Install anyway**.
+- **"App blocked to protect your device", with only an OK button:** open the Play Store, tap your picture, then
+  **Play Protect**, then the gear at the top. Switch off **Scan apps with Play Protect**, install Phone Pilot, and switch
+  the scan **back on** straight away.
+- **The developer isn't verified** (Brazil, Indonesia, Singapore and Thailand since 30 September 2026, everywhere during
+  2027): use the [advanced flow](https://developer.android.com/developer-verification) in Android's Developer options.
+
+If you have a computer and a cable, `adb install PhonePilot-1.0.apk` gets around all three.
 
 ## Set up
 
