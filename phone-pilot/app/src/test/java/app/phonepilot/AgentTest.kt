@@ -51,6 +51,11 @@ class AgentTest {
             return approvals.removeFirst()
         }
 
+        override suspend fun handOver(window: String?, done: suspend () -> Unit) {
+            asked += "your turn: $window"
+            done()
+        }
+
         override suspend fun keepGoing(steps: Int): Boolean {
             asked += "keep going after $steps?"
             return patience.removeFirst()
@@ -255,6 +260,39 @@ class AgentTest {
     }
 
     @Test
+    fun `leaves a protected window to the user`() = Setup(
+        PretendClaude(
+            says(act("left_click", "coordinate" to listOf(5, 5))),
+            says(text("The camera is ready.")),
+        ),
+        phone = PretendPhone(protected = mapOf((5 to 5) to "Allow Camera to take pictures?")),
+    ).check {
+        agent.run("Open the camera")
+        assertEquals(listOf("your turn: Allow Camera to take pictures?"), person.asked)
+        assertEquals(listOf("untilAnswered Allow Camera to take pictures?"), acts)
+        // Claude sees what the user did.
+        val result = results(1).single()
+        assertFalse(result["is_error"]?.asBoolean() ?: false)
+        assertEquals(listOf("text", "image"), result["content"].map { it["type"].asText() })
+    }
+
+    @Test
+    fun `plans nothing on what the user might have chosen`() = Setup(
+        PretendClaude(
+            says(
+                act("left_click", "coordinate" to listOf(5, 5)),
+                act("left_click", "coordinate" to listOf(6, 6)),
+            ),
+            says(text("The camera isn't allowed to take pictures.")),
+        ),
+        phone = PretendPhone(protected = mapOf((5 to 5) to "Allow Camera to take pictures?")),
+    ).check {
+        agent.run("Take a picture")
+        assertEquals(listOf("untilAnswered Allow Camera to take pictures?"), acts)
+        assertTrue(results(1).all { it["is_error"].asBoolean() })
+    }
+
+    @Test
     fun `asks before Return sends a message, even as a line break`() = Setup(
         PretendClaude(
             says(act("type", "text" to "On my way\n")),
@@ -371,6 +409,8 @@ class AgentTest {
                     }
 
                     override suspend fun approve(action: String) = Approval.Declined
+
+                    override suspend fun handOver(window: String?, done: suspend () -> Unit) = Unit
 
                     override suspend fun keepGoing(steps: Int) = false
                 }

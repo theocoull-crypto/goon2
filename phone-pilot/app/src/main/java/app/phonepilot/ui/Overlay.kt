@@ -281,12 +281,14 @@ class Overlay(private val service: PilotService) {
                 when (question.kind) {
                     Question.Kind.ASK -> R.string.card_question
                     Question.Kind.APPROVE -> R.string.card_approve
+                    Question.Kind.HAND_OVER -> R.string.card_hand_over
                     Question.Kind.KEEP_GOING -> R.string.card_keep_going
                 },
             )
             views.message.text = question.text
             question.choices.forEachIndexed { i, choice ->
-                val style = if (i == 0) {
+                // When it is the user's turn, the button that matters is on the screen below.
+                val style = if (i == 0 && question.kind != Question.Kind.HAND_OVER) {
                     com.google.android.material.R.attr.materialButtonStyle
                 } else {
                     com.google.android.material.R.attr.materialButtonTonalStyle
@@ -299,7 +301,7 @@ class Overlay(private val service: PilotService) {
                     android.widget.LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT),
                 )
             }
-            views.replyBox.isVisible = question.kind != Question.Kind.KEEP_GOING
+            views.replyBox.isVisible = question.kind == Question.Kind.ASK || question.kind == Question.Kind.APPROVE
             views.close.setText(R.string.stop_task)
             views.close.setOnClickListener { Pilot.stop(service.getString(R.string.stopped)) }
         }

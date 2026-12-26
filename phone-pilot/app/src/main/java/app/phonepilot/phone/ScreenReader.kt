@@ -20,7 +20,7 @@ class ScreenReader(private val service: PilotService) {
         private val places = windows.map { it.id to it.bounds() }
         // Floating videos may move by themselves.
         private val apps = windows
-            .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && !it.isInPictureInPictureMode }
+            .filter { it.isApp && !it.isInPictureInPictureMode }
             .map { it.id to it.bounds() }
             .toSet()
         private val keyboard = windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
@@ -51,7 +51,12 @@ class ScreenReader(private val service: PilotService) {
                 lines += "[On-screen keyboard is open]"
                 continue
             }
-            val root = window.root ?: continue
+            val root = window.root
+            if (root == null) {
+                val title = window.title.clean() ?: continue
+                if (window.isApp) lines += "[$title]\n(Nothing in this window can be read. Go by the screenshot.)"
+                continue
+            }
             val before = lines.size
             collect(root, map, lines, insideLabelled = false)
             if (lines.size > before) lines.add(before, "[${windowName(window, root)}]")
@@ -149,7 +154,7 @@ class ScreenReader(private val service: PilotService) {
         val path = window.root?.let { pathTo(it, x, y) } ?: return null
         val control = path.lastOrNull { it.isClickable || it.isCheckable || it.isEditable } ?: path.last()
         val label = ownText(control) ?: textInside(control) ?: ownText(path.last())
-        val app = if (window.type == AccessibilityWindowInfo.TYPE_APPLICATION) appName(path.first()) else null
+        val app = if (window.isApp) appName(path.first()) else null
         return Control(label, app, androidQuestion(path.first()))
     }
 
@@ -166,6 +171,14 @@ class ScreenReader(private val service: PilotService) {
         look(root)
         return texts.distinct().joinToString(" ").clean()?.take(MAX_QUESTION)
     }
+
+    /** The window at a point if Android hides its contents from this app, or null. */
+    fun hiddenWindowAt(x: Int, y: Int): ProtectedWindow? =
+        windowAt(x, y)?.takeIf { it.isApp && it.root == null }?.let { ProtectedWindow(it.id, it.title.clean()) }
+
+    /** Whether a window is still there with the same title. */
+    fun isOpen(window: ProtectedWindow): Boolean =
+        windows().any { it.id == window.id && it.title.clean() == window.title }
 
     /** The text field at a point, or null when there is something else. */
     fun fieldAt(x: Int, y: Int): AccessibilityNodeInfo? =
@@ -213,6 +226,8 @@ class ScreenReader(private val service: PilotService) {
         const val MAX_LINES = 250
         const val MAX_TEXT = 300
         const val MAX_QUESTION = 160
+
+        val AccessibilityWindowInfo.isApp get() = type == AccessibilityWindowInfo.TYPE_APPLICATION
 
         fun AccessibilityWindowInfo.bounds() = Rect().also(::getBoundsInScreen)
     }

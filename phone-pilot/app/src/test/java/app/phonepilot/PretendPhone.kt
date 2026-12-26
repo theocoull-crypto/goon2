@@ -5,6 +5,7 @@ import app.phonepilot.phone.Direction
 import app.phonepilot.phone.Phone
 import app.phonepilot.phone.PhoneButton
 import app.phonepilot.phone.PhoneException
+import app.phonepilot.phone.ProtectedWindow
 import app.phonepilot.phone.Shot
 
 /** Writes down what it is told to do. */
@@ -13,6 +14,7 @@ class PretendPhone(
     private val returnKey: String? = null,
     private val broken: Set<String> = emptySet(),
     private val blocked: Boolean = false,
+    private val protected: Map<Pair<Int, Int>, String> = emptyMap(),
 ) : Phone {
     val done = ArrayList<String>()
 
@@ -62,6 +64,10 @@ class PretendPhone(
     }
 
     override suspend fun controlAt(x: Int, y: Int) = labels[x to y]?.let { Control(it, "Chat") }
+
+    override suspend fun protectedWindowAt(x: Int, y: Int) = protected[x to y]?.let { ProtectedWindow(1, it) }
+
+    override suspend fun untilAnswered(window: ProtectedWindow) = does("untilAnswered ${window.title}")
 
     override suspend fun returnKeyLabel() = returnKey
 

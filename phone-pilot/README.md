@@ -49,8 +49,9 @@ Type what you want and tap **Start**. A small box shows what Claude is doing. Yo
 **To stop Claude at any time:** tap the red **Stop** button, press **volume down**, or turn off the screen.
 
 Claude asks you before it sends, calls, buys, installs or deletes something, or gives an app a permission. It never
-types into password fields and hands those steps to you. When it is finished, you can reply to go on with the same
-conversation.
+types into password fields and hands those steps to you. On Android 16 and later, only your own finger can answer
+Android's permission questions, so a card then says that it is your turn. When Claude is finished, you can reply to go on
+with the same conversation.
 
 Things that work well: finding and changing settings, looking things up, filling in forms, moving information from one
 app to another. It is slower than doing it yourself, and it can make mistakes, so keep an eye on anything that matters.

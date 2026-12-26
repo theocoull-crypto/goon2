@@ -28,6 +28,12 @@ interface Human {
     /** Asks for permission for one step. */
     suspend fun approve(action: String): Approval
 
+    /**
+     * Has the user do a step that Android lets nobody else do, in the window with this title. Returns when [done] does,
+     * or when the user says so.
+     */
+    suspend fun handOver(window: String?, done: suspend () -> Unit)
+
     /** Asks whether to go on after many steps. */
     suspend fun keepGoing(steps: Int): Boolean
 }
@@ -199,7 +205,13 @@ class Agent(
 
     // region Actions
 
-    private class Result(val text: String? = null, val shot: Shot? = null, val failed: Boolean = false) {
+    private class Result(
+        val text: String? = null,
+        val shot: Shot? = null,
+        val failed: Boolean = false,
+        /** The user did this step, perhaps in another way than Claude planned the next ones for. */
+        val byUser: Boolean = false,
+    ) {
         companion object {
             fun failed(text: String) = Result(text, failed = true)
         }
@@ -218,11 +230,12 @@ class Agent(
                 continue
             }
             if (results.isNotEmpty()) phone.settle(quick = true)
-            results += try {
+            val result = try {
                 perform(call.name(), Arguments(call))
             } catch (e: PhoneException) {
                 Result.failed(e.message.orEmpty())
             }
+            results += if (result.byUser && call !== calls.last()) Result.failed(result.text.orEmpty()) else result
         }
 
         // Pictures aren't allowed in failed results. After a failure Claude asks for a screenshot itself if it needs one.
@@ -267,12 +280,14 @@ class Agent(
             }
             "left_click", "middle_click" -> {
                 val (x, y) = args.point("coordinate")
+                leaveToUser(x, y)?.let { return it }
                 val label = guardTap(x, y)
                 listener.onAction(if (label == null) "Tapped the screen" else "Tapped “${short(label)}”")
                 phone.tap(x, y)
             }
             "double_click", "triple_click" -> {
                 val (x, y) = args.point("coordinate")
+                leaveToUser(x, y)?.let { return it }
                 guardTap(x, y)
                 listener.onAction("Double-tapped the screen")
                 phone.doubleTap(x, y)
@@ -280,12 +295,14 @@ class Agent(
             "long_press", "right_click" -> {
                 val (x, y) = args.point("coordinate")
                 val drop = args.pointOrNull("drag_to")
+                leaveToUser(x, y)?.let { return it }
                 listener.onAction(if (drop == null) "Pressed and held" else "Picked something up and moved it")
                 phone.longPress(x, y, drop?.first, drop?.second)
             }
             "left_click_drag" -> {
                 val (x0, y0) = args.point("start_coordinate")
                 val (x1, y1) = args.point("coordinate")
+                leaveToUser(x0, y0)?.let { return it }
                 listener.onAction("Swiped")
                 phone.drag(x0, y0, x1, y1)
             }
@@ -362,9 +379,16 @@ class Agent(
 
     private suspend fun pressKey(combo: String, repeat: Int) {
         val label = if (combo.trim().lowercase() in RETURN_KEYS) phone.returnKeyLabel() else null
-        guard(label, "Press “$label” on the keyboard")
+        if (RiskGuard.isRisky(label)) approveFirst("Press “$label” on the keyboard")
         listener.onAction("Pressed ${label ?: combo}")
         phone.key(combo, repeat)
+    }
+
+    /** Has the user do it when the window at a point only takes their finger. Returns null when Claude can do it. */
+    private suspend fun leaveToUser(x: Int, y: Int): Result? {
+        val window = phone.protectedWindowAt(x, y) ?: return null
+        human.handOver(window.title) { phone.untilAnswered(window) }
+        return Result(LEFT_TO_USER, byUser = true)
     }
 
     /** Asks first when the button at a point calls for it. Returns the button's label for the activity list. */
@@ -372,7 +396,8 @@ class Agent(
         val control = phone.controlAt(x, y)
         val label = control?.label?.trim()?.ifEmpty { null }
         val where = control?.question?.let { " to answer “$it”" } ?: control?.app?.let { " in $it" }
-        guard(label, "Tap “$label”${where.orEmpty()}")
+        val what = if (label == null) "Tap a button" else "Tap “$label”"
+        if (RiskGuard.isRisky(label, control?.question)) approveFirst(what + where.orEmpty())
         return label
     }
 
@@ -380,8 +405,8 @@ class Agent(
     private class Permit(val action: String?, val throughStep: Int)
 
     /** Asks the user before a button that sends, spends or deletes, unless they have just allowed that. */
-    private suspend fun guard(label: String?, action: String) {
-        if (!askFirst || !RiskGuard.isRisky(label)) return
+    private suspend fun approveFirst(action: String) {
+        if (!askFirst) return
         permit?.let { if (step <= it.throughStep && (it.action == null || it.action == action)) return }
         when (val approval = human.approve(action)) {
             Approval.Allowed -> {
@@ -411,6 +436,10 @@ class Agent(
         const val BLOCKED_NOTE =
             "The picture is black, because this app blocks screenshots or is still opening. Use read_screen to see what " +
                 "is there."
+
+        const val LEFT_TO_USER =
+            "Only the user's own finger works in that window, so they were asked to do this step themselves, and have " +
+                "finished. They may have chosen something else than you would have, so go by what the screen shows now."
 
         /** Tools whose result already shows Claude the screen. */
         val LOOKING = setOf("screenshot", "zoom", "read_screen")

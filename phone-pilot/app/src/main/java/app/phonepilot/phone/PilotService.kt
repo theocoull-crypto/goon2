@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.Display
 import android.view.KeyEvent
@@ -100,6 +101,12 @@ class PilotService : AccessibilityService() {
     }
 
     fun isLocked() = getSystemService(KeyguardManager::class.java).isKeyguardLocked
+
+    /** False when Android has lost touch with this service, although its settings still show it as switched on. */
+    fun isConnected() = serviceInfo != null
+
+    /** The screen is on and unlocked. */
+    fun isInUse() = getSystemService(PowerManager::class.java).isInteractive && !isLocked()
 
     /** Listens for screen changes, to know when a screen has finished loading, and for the volume-down stop key. */
     fun setWatching(watching: Boolean) {

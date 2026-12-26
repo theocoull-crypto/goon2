@@ -17,6 +17,12 @@ data class Control(
     val question: String? = null,
 )
 
+/**
+ * A window that only takes the user's own finger. Android 16 and later protect their permission questions like this, and
+ * apps can do the same: Android doesn't say what is in the window, and drops touches made for the user.
+ */
+data class ProtectedWindow(val id: Int, val title: String?)
+
 /** Something could not be done on the phone. The message is written for Claude, which reads it as the tool result. */
 class PhoneException(message: String) : Exception(message)
 
@@ -75,6 +81,12 @@ interface Phone {
 
     /** The control at a point, or null when there is none or it can't be read. */
     suspend fun controlAt(x: Int, y: Int): Control?
+
+    /** The window at a point if only the user can operate it, or null. */
+    suspend fun protectedWindowAt(x: Int, y: Int): ProtectedWindow?
+
+    /** Waits until the user has closed such a window, or has answered it and it asks the next question. */
+    suspend fun untilAnswered(window: ProtectedWindow)
 
     /** What pressing Return would do in the focused field, for example "Send", or null when it only adds a line. */
     suspend fun returnKeyLabel(): String?

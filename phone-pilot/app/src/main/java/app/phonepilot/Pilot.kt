@@ -22,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,7 +33,7 @@ import kotlinx.coroutines.withContext
 
 /** Something Claude needs from the user before it can go on. */
 class Question(val kind: Kind, val text: String, val choices: List<String>) {
-    enum class Kind { ASK, APPROVE, KEEP_GOING }
+    enum class Kind { ASK, APPROVE, HAND_OVER, KEEP_GOING }
 
     /** What the user chose or typed. */
     internal val answer = CompletableDeferred<String>()
@@ -126,6 +127,7 @@ object Pilot {
             // A task that was just stopped may still be finishing its last step.
             previous?.cancelAndJoin()
             try {
+                if (!service.isConnected()) throw PhoneException(app.getString(R.string.problem_disconnected))
                 val outcome = withContext(Dispatchers.Default) {
                     prepare()
                     agent.run(text)
@@ -227,6 +229,17 @@ object Pilot {
             }
         }
 
+        override suspend fun handOver(window: String?, done: suspend () -> Unit) = coroutineScope {
+            val text = if (window == null) app.getString(R.string.hand_over) else app.getString(R.string.hand_over_title, window)
+            val question = Question(Question.Kind.HAND_OVER, text, listOf(app.getString(R.string.done)))
+            val watching = launch {
+                done()
+                question.answer.complete("")
+            }
+            waitFor(question)
+            watching.cancel()
+        }
+
         override suspend fun keepGoing(steps: Int): Boolean {
             val more = app.getString(R.string.keep_going)
             val question = app.getString(R.string.keep_going_question, steps)
@@ -239,7 +252,7 @@ object Pilot {
             whileBusy { it.copy(phase = PilotState.Phase.WAITING, question = question) }
             alerts.showQuestion(question.text)
             val answer = question.answer.await()
-            log(LogLine.Kind.USER, answer)
+            if (answer.isNotEmpty()) log(LogLine.Kind.USER, answer)
             whileBusy {
                 it.copy(phase = PilotState.Phase.WORKING, question = null, status = app.getString(R.string.status_thinking))
             }

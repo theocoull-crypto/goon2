@@ -114,6 +114,28 @@ class AndroidPhone(private val service: PilotService) : Phone {
         return ask(LABEL_MS) { reader.controlAt(at.x.toInt(), at.y.toInt()) }
     }
 
+    override suspend fun protectedWindowAt(x: Int, y: Int): ProtectedWindow? {
+        val at = target(x, y)
+        // Apps have been able to hide their contents since Android 14.
+        if (Build.VERSION.SDK_INT < 34) return null
+        var window: ProtectedWindow? = null
+        repeat(HIDDEN_CHECKS) { round ->
+            // An app that is just opening or closing has nothing to show for a moment either.
+            if (round > 0) delay(250)
+            window = ask(LABEL_MS) { reader.hiddenWindowAt(at.x.toInt(), at.y.toInt()) } ?: return null
+        }
+        return window
+    }
+
+    override suspend fun untilAnswered(window: ProtectedWindow) {
+        var gone = 0
+        while (gone < 2) {
+            delay(400)
+            // Behind the lock screen the window can't be seen, which doesn't mean that the user has answered it.
+            if (service.isInUse() && !reader.isOpen(window)) gone++ else gone = 0
+        }
+    }
+
     /**
      * Asks the app on the screen about its contents, or gives up with null. Android waits up to five seconds for each
      * single answer, so an app that hangs could otherwise hold Claude up for minutes.
@@ -357,6 +379,7 @@ class AndroidPhone(private val service: PilotService) : Phone {
 
         const val LABEL_MS = 3_000L
         const val READING_MS = 20_000L
+        const val HIDDEN_CHECKS = 4
 
         /** How far one unit of scrolling moves, as a part of the screen. */
         const val SCROLL_UNIT = 0.08f

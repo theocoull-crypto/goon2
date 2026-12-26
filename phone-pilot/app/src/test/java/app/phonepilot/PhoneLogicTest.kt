@@ -102,6 +102,19 @@ class PhoneLogicTest {
     }
 
     @Test
+    fun `every yes to Android itself needs the user's yes`() {
+        val question = "Do you want to uninstall this app?"
+        for (label in listOf("OK", "Uninstall", "While using the app", "Zulassen", null)) {
+            assertTrue("$label", RiskGuard.isRisky(label, question))
+        }
+        for (label in listOf("Cancel", "CANCEL", "Don't allow", "Don’t allow", "Deny")) {
+            assertFalse("$label", RiskGuard.isRisky(label, question))
+        }
+        assertFalse(RiskGuard.isRisky("OK", null))
+        assertTrue(RiskGuard.isRisky("Uninstall", null))
+    }
+
+    @Test
     fun `long conversations with Haiku cost more`() {
         val short = Spend().plus(ClaudeModel.HAIKU, fresh = 1_000, cacheWrite = 0, cacheRead = 0, output = 0)
         val long = Spend().plus(ClaudeModel.HAIKU, fresh = 1_000, cacheWrite = 0, cacheRead = 100_000, output = 0)

@@ -78,8 +78,11 @@
     <string name="status_waiting">Claude has a question. Tap to see it.</string>
     <string name="card_question">Claude asks</string>
     <string name="card_approve">Allow Claude to do this?</string>
+    <string name="card_hand_over">Your turn</string>
     <string name="card_keep_going">Still working</string>
     <string name="card_result">Claude</string>
+    <string name="hand_over_title">Android wants your own finger for this: “%1$s”\n\nTap what you want on the screen. Claude goes on by itself after that.</string>
+    <string name="hand_over">Android wants your own finger for this window.\n\nTap what you want on the screen. Claude goes on by itself after that.</string>
     <string name="keep_going_question">That was %1$d steps and the task isn\'t finished. Should Claude keep going?</string>
     <string name="keep_going">Keep going</string>
     <string name="stop_here">Stop here</string>
@@ -89,6 +92,7 @@
     <string name="send_reply">Send reply</string>
     <string name="hide">Hide</string>
     <string name="stop_task">Stop task</string>
+    <string name="problem_disconnected">Android has lost touch with Phone Pilot. Switch phone control off and on again under Settings &gt; Accessibility &gt; Phone Pilot, then try again.</string>
     <string name="stopped">Stopped.</string>
     <string name="stopped_volume_key">Stopped with the volume-down key.</string>
     <string name="stopped_screen_off">Stopped because the screen was turned off.</string>

@@ -119,6 +119,7 @@ object Toolbox {
         |- read_screen lists the text and controls on the screen with their coordinates. Use it when a screenshot is black because the app blocks screenshots, or when your taps keep missing. Use zoom when something is too small to read.
         |- After each group of actions you get a fresh screenshot automatically, so call screenshot only to look again later. Use wait when something is still loading.
         |- Do several actions in one turn when you already know where each of them goes, for example tapping a search box, typing and pressing Return. When an action opens a new screen, a menu or the keyboard, things move, so look at the new screenshot before you tap anything else.
+        |- Some windows only take the user's own finger, such as Android's permission questions on Android 16 and later. Tap there as usual: the phone then has the user do that step, so you don't need to ask or confirm it first. If a single button ignores your taps, use ask_user to have the user tap it.
         |- If something fails twice, try another way instead of repeating it.
         |
         |# Talking to the user

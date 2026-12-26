@@ -30,6 +30,16 @@ object RiskGuard {
         RegexOption.IGNORE_CASE,
     )
 
+    /** The way out of Android's own questions about permissions and installing. */
+    private val declining = setOf("cancel", "don't allow", "deny", "deny anyway", "no", "close", "not now")
+
+    /**
+     * Whether the user should be asked first. In Android's own [question] about a permission or an app, that goes for
+     * every button that doesn't clearly decline, because some just say "OK".
+     */
+    fun isRisky(label: String?, question: String?): Boolean =
+        if (question == null) isRisky(label) else label?.trim()?.lowercase()?.replace('’', '\'') !in declining
+
     fun isRisky(label: String?): Boolean {
         val text = label?.trim().orEmpty()
         // Longer texts are messages or list rows that happen to start with one of the words.
