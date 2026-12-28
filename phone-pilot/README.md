@@ -9,7 +9,7 @@ thinking, and Phone Pilot is the connector that lets it reach the phone.
 
 ![Claude asks before it starts, works with a Stop button always in view, and shows the result](docs/screens.png)
 
-**Download: [dist/PhonePilot-2.0.apk](dist/PhonePilot-2.0.apk)** (Android 11 or newer)
+**Download: [dist/PhonePilot-2.0.1.apk](dist/PhonePilot-2.0.1.apk)** (Android 11 or newer)
 
 This is an unofficial app. It is not made by Anthropic or ngrok.
 
@@ -37,7 +37,7 @@ Depending on your phone and country you may see one of these:
 - **The developer isn't verified** (Brazil, Indonesia, Singapore and Thailand since 30 September 2026, everywhere during
   2027): use the [advanced flow](https://developer.android.com/developer-verification) in Android's Developer options.
 
-If you have a computer and a cable, `adb install PhonePilot-2.0.apk` gets around all three.
+If you have a computer and a cable, `adb install PhonePilot-2.0.1.apk` gets around all three.
 
 ## Set up
 
@@ -128,6 +128,9 @@ ngrok's Java SDK gives it a public address, and an accessibility service does wh
 ./gradlew :app:assembleRelease        # needs a signing key, see app/build.gradle.kts
 adb forward tcp:8765 tcp:8765         # then any MCP client can use http://127.0.0.1:8765/mcp
 ```
+
+`tools/touch_check.py` plays Claude's part and checks on a real screen that taps, swipes and typed text end up where they
+should.
 
 ngrok's native code only exists for ARM, so on an x86 emulator use an image that can translate ARM code, such as
 `system-images;android-34;google_apis;x86_64`. The build type `pretend` connects to a stand-in for ngrok's server in

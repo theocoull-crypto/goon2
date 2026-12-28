@@ -20,8 +20,8 @@ android {
         applicationId = "app.phonepilot"
         minSdk = 30
         targetSdk = 36
-        versionCode = 5
-        versionName = "2.0"
+        versionCode = 6
+        versionName = "2.0.1"
         buildConfigField("String", "NGROK_SERVER", "null")
         buildConfigField("String", "NGROK_CERTIFICATE", "null")
     }

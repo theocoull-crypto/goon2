@@ -176,6 +176,14 @@ object Pilot {
     /** Between two steps Claude is thinking. When it stays quiet for long, it has probably finished without saying so. */
     private fun waitForMore() {
         if (!isBusy) return
+        if (permission == null) {
+            // Claude has hung up before the user let it start.
+            rest(PilotState.Phase.IDLE)
+            alerts.clear()
+            return
+        }
+        // Claude has hung up in the middle of a question, which can't be answered any more.
+        if (_state.value.phase == PilotState.Phase.WAITING) alerts.showWorking()
         _state.update {
             it.copy(phase = PilotState.Phase.WORKING, question = null, status = app.getString(R.string.status_thinking))
         }

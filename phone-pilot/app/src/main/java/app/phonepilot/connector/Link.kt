@@ -28,9 +28,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.selects.onTimeout
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class LinkState(
     val phase: Phase = Phase.OFF,
@@ -56,13 +56,17 @@ object Link {
     private val _state = MutableStateFlow(LinkState())
     private val screenOn = MutableStateFlow(true)
     private val changes = MutableStateFlow(0)
-    private val networkChanged = Channel<Unit>(Channel.CONFLATED)
+    private var attempt = 0
+
+    /** True when there is a network, or a different one, and false when it is gone. */
+    private val network = Channel<Boolean>(Channel.CONFLATED)
     private lateinit var app: Context
     private lateinit var settings: Settings
 
     val state: StateFlow<LinkState> = _state.asStateFlow()
 
-    private data class Plan(val open: Boolean, val token: String?)
+    /** A change of [attempt] starts over, even when everything else is the same. */
+    private data class Plan(val open: Boolean, val token: String?, val attempt: Int)
 
     fun attach(context: Context) {
         app = context
@@ -71,7 +75,11 @@ object Link {
         context.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(
             object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
-                    networkChanged.trySend(Unit)
+                    this@Link.network.trySend(true)
+                }
+
+                override fun onLost(network: Network) {
+                    this@Link.network.trySend(false)
                 }
             },
         )
@@ -82,7 +90,7 @@ object Link {
         }
         scope.launch {
             combine(PilotService.current, inUse, changes) { service, using, _ ->
-                Plan(service != null && using && settings.reachable, settings.ngrokToken)
+                Plan(service != null && using && settings.reachable, settings.ngrokToken, attempt)
             }.distinctUntilChanged().collectLatest { plan ->
                 if (plan.open) keepOpen(plan.token)
                 _state.update { it.copy(phase = LinkState.Phase.OFF, problem = null) }
@@ -92,6 +100,8 @@ object Link {
 
     /** The user has changed something in the settings. */
     fun refresh() {
+        // They may have entered the same code once more, after sorting out a problem at ngrok.
+        if (_state.value.phase == LinkState.Phase.FAILED) attempt++
         _state.update { it.copy(address = settings.address, metClaude = settings.metClaude) }
         changes.value++
     }
@@ -146,9 +156,9 @@ object Link {
             _state.update { it.copy(phase = LinkState.Phase.FAILED, problem = problem.text) }
             if (problem.final) awaitCancellation()
             // Try again after a while, or as soon as there is another network.
-            select {
-                networkChanged.onReceive { delay(1_000) }
-                onTimeout(pause) { }
+            withTimeoutOrNull(pause) {
+                while (!network.receive()) Unit
+                delay(1_000)
             }
             pause = (pause * 2).coerceAtMost(LONGEST_PAUSE_MS)
         }
@@ -156,15 +166,18 @@ object Link {
 
     /** Returns when the connection has ended, or doesn't work any more after the phone moved to another network. */
     private suspend fun untilBroken(tunnel: Tunnel) {
-        while (networkChanged.tryReceive().isSuccess) Unit
+        while (network.tryReceive().isSuccess) Unit
         while (true) {
-            val ended = select {
-                tunnel.ended.onJoin { true }
-                networkChanged.onReceive { false }
+            val here = select<Boolean?> {
+                tunnel.ended.onJoin { null }
+                network.onReceive { it }
+            } ?: return
+            _state.update { it.copy(phase = LinkState.Phase.CONNECTING) }
+            if (here) {
+                delay(SETTLE_MS)
+                if (!answers(tunnel.address)) return
+                _state.update { it.copy(phase = LinkState.Phase.ONLINE) }
             }
-            if (ended) return
-            delay(SETTLE_MS)
-            if (!answers(tunnel.address)) return
         }
     }
 

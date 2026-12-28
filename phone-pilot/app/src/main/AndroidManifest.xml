@@ -21,6 +21,7 @@
         <package android:name="com.anthropic.claude" />
     </queries>
 
+    <!-- pageSizeCompat: ngrok's native code is built for memory pages of 4 KB. This lets phones with 16 KB pages run it. -->
     <application
         android:name=".PilotApp"
         android:allowBackup="false"
@@ -28,6 +29,7 @@
         android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:pageSizeCompat="enabled"
         android:supportsRtl="true"
         android:theme="@style/Theme.PhonePilot"
         tools:targetApi="36">

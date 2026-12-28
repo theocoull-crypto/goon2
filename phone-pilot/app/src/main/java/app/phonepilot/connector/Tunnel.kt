@@ -11,6 +11,7 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
+import app.phonepilot.BuildConfig
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
@@ -114,7 +115,8 @@ class Tunnel private constructor(private val context: Context) : ServiceConnecti
             }
         }
 
-        private const val OPENING_MS = 45_000L
+        // An emulated phone in a test needs far longer than a real one.
+        private val OPENING_MS = if (BuildConfig.NGROK_SERVER == null) 45_000L else 240_000L
         private const val CLOSING_MS = 4_000L
     }
 }
