@@ -1,7 +1,9 @@
-# The Anthropic SDK and Jackson bring their own rules.
+# ngrok's native code looks these up by name.
+-keep class com.ngrok.** { *; }
 
-# Only used while OpenTelemetry itself is compiled.
--dontwarn com.google.auto.value.AutoValue
+# Finds its other half through a list in the package. There is only the one that throws everything away.
+-keep class org.slf4j.nop.** { *; }
+-dontwarn org.slf4j.**
 
 # Readable stack traces.
 -keepattributes SourceFile,LineNumberTable

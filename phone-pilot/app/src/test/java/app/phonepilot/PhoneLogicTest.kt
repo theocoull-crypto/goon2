@@ -1,7 +1,5 @@
 package app.phonepilot
 
-import app.phonepilot.claude.ClaudeModel
-import app.phonepilot.claude.Spend
 import app.phonepilot.phone.AppMatcher
 import app.phonepilot.phone.Dimensions
 import app.phonepilot.phone.ImageFit
@@ -112,13 +110,5 @@ class PhoneLogicTest {
         }
         assertFalse(RiskGuard.isRisky("OK", null))
         assertTrue(RiskGuard.isRisky("Uninstall", null))
-    }
-
-    @Test
-    fun `long conversations with Haiku cost more`() {
-        val short = Spend().plus(ClaudeModel.HAIKU, fresh = 1_000, cacheWrite = 0, cacheRead = 0, output = 0)
-        val long = Spend().plus(ClaudeModel.HAIKU, fresh = 1_000, cacheWrite = 0, cacheRead = 100_000, output = 0)
-        assertEquals(0.0001, short.dollars, 1e-12)
-        assertEquals(0.0005 + 0.005, long.dollars, 1e-12)
     }
 }

@@ -326,9 +326,9 @@ class Overlay(private val service: PilotService) {
         init {
             val question = content as? Question
             if (question != null) showQuestion(question) else showResult(state)
-            views.replyBox.setEndIconOnClickListener { send(question) }
+            views.replyBox.setEndIconOnClickListener { reply(question) }
             views.reply.setOnEditorActionListener { _, action, _ ->
-                if (action == EditorInfo.IME_ACTION_SEND) send(question)
+                if (action == EditorInfo.IME_ACTION_SEND) reply(question)
                 true
             }
             takeKeyboardWhenTouched()
@@ -341,46 +341,57 @@ class Overlay(private val service: PilotService) {
         private fun showQuestion(question: Question) {
             views.title.setText(
                 when (question.kind) {
+                    Question.Kind.START -> R.string.card_start
                     Question.Kind.ASK -> R.string.card_question
                     Question.Kind.APPROVE -> R.string.card_approve
                     Question.Kind.HAND_OVER -> R.string.card_hand_over
-                    Question.Kind.KEEP_GOING -> R.string.card_keep_going
                 },
             )
             views.message.text = question.text
             question.choices.forEachIndexed { i, choice ->
                 // When it is the user's turn, the button that matters is on the screen below.
-                val style = if (i == 0 && question.kind != Question.Kind.HAND_OVER) {
-                    com.google.android.material.R.attr.materialButtonStyle
-                } else {
-                    com.google.android.material.R.attr.materialButtonTonalStyle
-                }
-                views.choices.addView(
-                    MaterialButton(context, null, style).apply {
-                        text = choice
-                        setOnClickListener { Pilot.answer(question, choice) }
-                    },
-                    android.widget.LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT),
-                )
+                addButton(choice, main = i == 0 && question.kind != Question.Kind.HAND_OVER) { Pilot.answer(question, choice) }
             }
             views.replyBox.isVisible = question.kind == Question.Kind.ASK || question.kind == Question.Kind.APPROVE
+            // Nothing has started yet that could be put aside or stopped.
+            val started = question.kind != Question.Kind.START
+            views.hide.isVisible = started
+            views.close.isVisible = started
             views.close.setText(R.string.stop_task)
             views.close.setOnClickListener { Pilot.stop(service.getString(R.string.stopped)) }
+        }
+
+        private fun addButton(label: String, main: Boolean, action: () -> Unit) {
+            val style = if (main) {
+                com.google.android.material.R.attr.materialButtonStyle
+            } else {
+                com.google.android.material.R.attr.materialButtonTonalStyle
+            }
+            views.choices.addView(
+                MaterialButton(context, null, style).apply {
+                    text = label
+                    setOnClickListener { action() }
+                },
+                android.widget.LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT),
+            )
         }
 
         private fun showResult(state: PilotState) {
             views.title.setText(R.string.card_result)
             views.message.text = state.result
-            views.replyBox.isVisible = state.canReply
+            addButton(service.getString(R.string.open_claude), main = false) {
+                Pilot.dismiss()
+                ClaudeApp.open(service)
+            }
+            views.replyBox.isVisible = false
             views.hide.isVisible = false
             views.close.setText(R.string.done)
             views.close.setOnClickListener { Pilot.dismiss() }
         }
 
-        private fun send(question: Question?) {
+        private fun reply(question: Question?) {
             val text = views.reply.text?.toString()?.trim().orEmpty()
-            if (text.isEmpty()) return
-            if (question != null) Pilot.answer(question, text) else Pilot.reply(text)
+            if (text.isNotEmpty() && question != null) Pilot.answer(question, text)
         }
 
         /** The card leaves the keyboard to the app underneath until the user wants to type in it. */

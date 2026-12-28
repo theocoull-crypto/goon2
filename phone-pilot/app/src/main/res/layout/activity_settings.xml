@@ -53,11 +53,11 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:accessibilityHeading="true"
-                        android:text="@string/key_title"
+                        android:text="@string/settings_connection"
                         android:textAppearance="?textAppearanceTitleMedium" />
 
                     <TextView
-                        android:id="@+id/key_state"
+                        android:id="@+id/token_state"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
@@ -71,68 +71,41 @@
                         android:orientation="horizontal">
 
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/change_key"
+                            android:id="@+id/change_token"
                             style="@style/Widget.Material3.Button.TonalButton"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content" />
 
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/remove_key"
+                            android:id="@+id/remove_token"
                             style="@style/Widget.Material3.Button.TextButton"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
                             android:text="@string/settings_remove" />
                     </LinearLayout>
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
 
-            <com.google.android.material.card.MaterialCardView
-                style="@style/Panel"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="20dp">
-
-                    <TextView
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="4dp"
-                        android:accessibilityHeading="true"
-                        android:text="@string/settings_model"
-                        android:textAppearance="?textAppearanceTitleMedium" />
+                        android:layout_marginTop="4dp"
+                        android:orientation="horizontal">
 
-                    <RadioGroup
-                        android:id="@+id/models"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content">
-
-                        <com.google.android.material.radiobutton.MaterialRadioButton
-                            android:id="@+id/model_opus"
-                            android:layout_width="match_parent"
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/details"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:minHeight="56dp"
-                            android:text="@string/model_opus" />
+                            android:text="@string/settings_details" />
 
-                        <com.google.android.material.radiobutton.MaterialRadioButton
-                            android:id="@+id/model_sonnet"
-                            android:layout_width="match_parent"
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/new_key"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:minHeight="56dp"
-                            android:text="@string/model_sonnet" />
-
-                        <com.google.android.material.radiobutton.MaterialRadioButton
-                            android:id="@+id/model_haiku"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:minHeight="56dp"
-                            android:text="@string/model_haiku" />
-                    </RadioGroup>
+                            android:layout_marginStart="8dp"
+                            android:text="@string/new_key" />
+                    </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -157,6 +130,22 @@
                         android:textAppearance="?textAppearanceTitleMedium" />
 
                     <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/ask_to_start"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="56dp"
+                        android:text="@string/settings_start"
+                        android:textAppearance="?textAppearanceBodyLarge" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="12dp"
+                        android:text="@string/settings_start_text"
+                        android:textAppearance="?textAppearanceBodyMedium"
+                        android:textColor="?colorOnSurfaceVariant" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/ask_first"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -170,18 +159,6 @@
                         android:text="@string/settings_ask_text"
                         android:textAppearance="?textAppearanceBodyMedium"
                         android:textColor="?colorOnSurfaceVariant" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="20dp"
-                        android:text="@string/settings_steps"
-                        android:textAppearance="?textAppearanceBodyLarge" />
-
-                    <RadioGroup
-                        android:id="@+id/steps"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

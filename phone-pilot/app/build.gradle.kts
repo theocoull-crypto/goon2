@@ -20,9 +20,10 @@ android {
         applicationId = "app.phonepilot"
         minSdk = 30
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.0"
-        buildConfigField("String", "API_BASE_URL", "null")
+        versionCode = 5
+        versionName = "2.0"
+        buildConfigField("String", "NGROK_SERVER", "null")
+        buildConfigField("String", "NGROK_CERTIFICATE", "null")
     }
 
     signingConfigs {
@@ -43,15 +44,18 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release")
         }
-        // The release build, pointed at a pretend Claude server on the development machine. Only used by the
-        // end-to-end tests in tools/, so that what is tested is what ships.
-        create("mock") {
+
+        // The release build, pointed at the pretend ngrok server in tools/pretend-ngrok on the development machine, so
+        // that the connection can be tested without an account.
+        create("pretend") {
             initWith(getByName("release"))
-            applicationIdSuffix = ".mock"
-            versionNameSuffix = "-mock"
-            signingConfig = signingConfigs.getByName("debug")
-            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8787\"")
             matchingFallbacks += "release"
+            applicationIdSuffix = ".pretend"
+            versionNameSuffix = "-pretend"
+            signingConfig = signingConfigs.getByName("debug")
+            buildConfigField("String", "NGROK_SERVER", "\"10.0.2.2:8443\"")
+            val certificate = file("../tools/pretend-ngrok/ca.pem").takeIf { it.exists() }?.readText().orEmpty()
+            buildConfigField("String", "NGROK_CERTIFICATE", "\"${certificate.trim().replace("\n", "\\n")}\"")
         }
     }
 
@@ -66,6 +70,8 @@ android {
     }
 
     packaging {
+        // Compressed, which halves the download.
+        jniLibs.useLegacyPackaging = true
         resources {
             excludes += setOf(
                 "META-INF/{AL2.0,LGPL2.1}",
@@ -91,8 +97,29 @@ kotlin {
     }
 }
 
+// ngrok's native code, taken out of its JAR files and put where Android expects it.
+val ngrokCode: Configuration by configurations.creating { isTransitive = false }
+val processors = mapOf("linux-android-aarch_64" to "arm64-v8a", "linux-android-armv7" to "armeabi-v7a")
+val unpackNgrokCode by tasks.registering(Sync::class) {
+    into(layout.buildDirectory.dir("ngrok-code"))
+    for ((classifier, processor) in processors) {
+        from(ngrokCode.elements.map { jars -> jars.map { it.asFile }.filter { classifier in it.name }.map(::zipTree) }) {
+            include("libngrok_java.so")
+            into(processor)
+        }
+    }
+}
+android.sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("ngrok-code"))
+tasks.configureEach { if (name.endsWith("JniLibFolders")) dependsOn(unpackNgrokCode) }
+
 dependencies {
-    implementation(libs.anthropic)
+    implementation(libs.ngrok)
+    implementation(libs.ngrok.native)
+    // ngrok needs a logging library to be there. This one throws the messages away.
+    implementation(libs.slf4j.nop)
+    for (classifier in processors.keys) {
+        ngrokCode(libs.ngrok.native) { artifact { this.classifier = classifier; name = "ngrok-java-native"; type = "jar" } }
+    }
     implementation(libs.coroutines.android)
     implementation(libs.core.ktx)
     implementation(libs.appcompat)
@@ -102,5 +129,5 @@ dependencies {
     implementation(libs.recyclerview)
 
     testImplementation(libs.junit)
-    testImplementation(libs.mockwebserver)
+    testImplementation(libs.json)
 }

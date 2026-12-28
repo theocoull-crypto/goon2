@@ -49,8 +49,8 @@ class AndroidPhone(private val service: PilotService) : Phone {
     override fun describe(): String {
         val time = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy, HH:mm", Locale.ENGLISH))
         val language = Locale.getDefault().getDisplayName(Locale.ENGLISH)
-        return "Phone: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, set to $language. " +
-            "Its clock says $time. The current screen is below."
+        return "The phone is a ${Build.MANUFACTURER} ${Build.MODEL} with Android ${Build.VERSION.RELEASE}, set to $language. " +
+            "Its clock says $time."
     }
 
     // region Looking
@@ -85,7 +85,12 @@ class AndroidPhone(private val service: PilotService) : Phone {
 
     private fun jpeg(picture: Bitmap, size: Dimensions, quality: Int): ByteArray {
         val scaled = Bitmap.createScaledBitmap(picture, size.width, size.height, true)
-        return ByteArrayOutputStream().also { scaled.compress(Bitmap.CompressFormat.JPEG, quality, it) }.toByteArray()
+        var worse = quality
+        while (true) {
+            val jpeg = ByteArrayOutputStream().also { scaled.compress(Bitmap.CompressFormat.JPEG, worse, it) }.toByteArray()
+            if (jpeg.size <= MAX_JPEG_BYTES || worse <= LEAST_QUALITY) return jpeg
+            worse -= 15
+        }
     }
 
     /** Apps that block screenshots come out black, apart from the system bars at the top and bottom. */
@@ -384,6 +389,10 @@ class AndroidPhone(private val service: PilotService) : Phone {
     private companion object {
         const val SCREENSHOT_QUALITY = 70
         const val ZOOM_QUALITY = 85
+        const val LEAST_QUALITY = 25
+
+        /** Claude's apps take up to 150,000 characters per answer, which is a little more than this as text. */
+        const val MAX_JPEG_BYTES = 100_000
         const val MIN_ZOOM = 32
 
         const val LABEL_MS = 3_000L

@@ -5,8 +5,8 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.core.content.edit
-import app.phonepilot.claude.ClaudeModel
 import java.security.KeyStore
+import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -15,25 +15,58 @@ import javax.crypto.spec.GCMParameterSpec
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
-    /** Stored encrypted, with a key that never leaves the phone's secure hardware. */
-    var apiKey: String?
-        get() = prefs.getString("api_key", null)?.let(Vault::open)
-        set(value) = prefs.edit { if (value == null) remove("api_key") else putString("api_key", Vault.close(value)) }
+    init {
+        // Version 1 worked with a key for the Claude API. It isn't needed any more, so it shouldn't stay on the phone.
+        if (prefs.contains("api_key")) prefs.edit { remove("api_key"); remove("model"); remove("steps") }
+    }
 
-    var model: ClaudeModel
-        get() = ClaudeModel.fromId(prefs.getString("model", null))
-        set(value) = prefs.edit { putString("model", value.id) }
+    /** Opens the phone's address at ngrok. Like the key below, it is stored encrypted. */
+    var ngrokToken: String?
+        get() = prefs.getString("ngrok_token", null)?.let(Vault::open)
+        set(value) = prefs.edit { if (value == null) remove("ngrok_token") else putString("ngrok_token", Vault.close(value)) }
 
+    /** Claude has to send this along with everything it asks for. Made up on the phone, and only known to the user's connector. */
+    val connectorKey: String
+        get() = prefs.getString("connector_key", null)?.let(Vault::open) ?: newConnectorKey()
+
+    /** Makes a new key. Whoever has the old one can't reach the phone any more. */
+    fun newConnectorKey(): String {
+        val random = SecureRandom()
+        val key = List(KEY_GROUPS) { String(CharArray(4) { KEY_LETTERS[random.nextInt(KEY_LETTERS.length)] }) }.joinToString("-")
+        prefs.edit { putString("connector_key", Vault.close(key)) }
+        metClaude = false
+        return key
+    }
+
+    /** The phone's public address, as ngrok last gave it. */
+    var address: String?
+        get() = prefs.getString("address", null)
+        set(value) = prefs.edit { if (value == null) remove("address") else putString("address", value) }
+
+    /** Whether Claude has ever got through with the current key. */
+    var metClaude: Boolean
+        get() = prefs.getBoolean("met_claude", false)
+        set(value) = prefs.edit { putBoolean("met_claude", value) }
+
+    /** The main switch: whether Claude can reach this phone at all. */
+    var reachable: Boolean
+        get() = prefs.getBoolean("reachable", true)
+        set(value) = prefs.edit { putBoolean("reachable", value) }
+
+    /** Ask when Claude wants to start using the phone. */
+    var askToStart: Boolean
+        get() = prefs.getBoolean("ask_to_start", true)
+        set(value) = prefs.edit { putBoolean("ask_to_start", value) }
+
+    /** Ask before steps that send, buy, delete and the like. */
     var askFirst: Boolean
         get() = prefs.getBoolean("ask_first", true)
         set(value) = prefs.edit { putBoolean("ask_first", value) }
 
-    var stepsBeforeCheckIn: Int
-        get() = prefs.getInt("steps", STEP_CHOICES[1])
-        set(value) = prefs.edit { putInt("steps", value) }
-
-    companion object {
-        val STEP_CHOICES = listOf(30, 60, 150)
+    private companion object {
+        /** Without the letters and digits that look alike, in case somebody types the key by hand. */
+        const val KEY_LETTERS = "abcdefghjkmnpqrstuvwxyz23456789"
+        const val KEY_GROUPS = 6
     }
 }
 

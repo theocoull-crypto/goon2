@@ -2,20 +2,21 @@
 <resources>
     <string name="app_name">Phone Pilot</string>
     <string name="service_label">Phone Pilot</string>
-    <string name="service_summary">Lets Claude see and use this phone while a task you started is running</string>
-    <string name="service_description">Phone Pilot uses this to carry out the tasks you type in the app. While a task is running it takes pictures of your screen, reads the text on it, and taps, swipes and types for you. Pictures and text go to Anthropic\'s Claude, using your own API key, and nowhere else.\n\nIt does nothing while no task is running. You can stop a task at any time with the red Stop button, the volume-down key, or by turning off the screen.</string>
+    <string name="service_summary">Lets Claude see and use this phone when you ask it to</string>
+    <string name="service_description">Phone Pilot uses this to carry out what you ask Claude to do on this phone. While Claude is using the phone, it takes pictures of your screen, reads the text on it, and taps, swipes and types for you. Pictures and text go to your own Claude account, through the ngrok address you set up, and nowhere else.\n\nIt does nothing while Claude isn\'t using the phone. You can stop Claude at any time with the red Stop button, the volume-down key, or by turning off the screen.</string>
 
     <!-- Main screen -->
     <string name="task_title">What should Claude do?</string>
     <string name="task_hint">For example: set an alarm for 7:30 tomorrow</string>
-    <string name="start">Start</string>
+    <string name="start">Send to Claude</string>
+    <string name="start_help">Opens Claude with your task filled in. Tap send there and watch. You can also just ask Claude to use Phone Pilot.</string>
+    <string name="task_for_claude">Use Phone Pilot to do this on my phone: %1$s</string>
     <string name="stop">Stop</string>
     <string name="settings">Settings</string>
     <string name="activity_title">Activity</string>
     <string name="activity_empty">What Claude does will be listed here.</string>
     <string name="share">Share</string>
     <string name="share_title">Share activity</string>
-    <string name="spend">About $%1$.2f so far, %2$,d tokens</string>
     <string name="type_a_task">Type what Claude should do first.</string>
     <string name="finish_setup">Finish the setup steps first.</string>
     <string-array name="examples">
@@ -25,16 +26,39 @@
         <item>Find the opening hours of the nearest pharmacy</item>
     </string-array>
 
+    <!-- The connection to Claude -->
+    <string name="link_switch">Let Claude reach this phone</string>
+    <string name="link_ready">Ready for Claude</string>
+    <string name="link_ready_text">Claude can use this phone when you ask it to, as long as the screen is on.</string>
+    <string name="link_online">The phone has its address</string>
+    <string name="link_online_text">Now add it to Claude.</string>
+    <string name="link_connecting">Connecting…</string>
+    <string name="link_connecting_text">This takes a few seconds.</string>
+    <string name="link_off">Claude can\'t reach this phone</string>
+    <string name="link_off_text">Switch this on when you want Claude to use it.</string>
+    <string name="link_first">Switch on the connection at the top first.</string>
+    <string name="link_no_control">Turn on phone control first.</string>
+    <string name="link_failed">No connection</string>
+    <string name="link_lost">The connection was lost. Trying again…</string>
+    <string name="link_no_network">ngrok can\'t be reached. Check the internet connection. Trying again…</string>
+    <string name="link_bad_token">ngrok doesn\'t accept the code. Copy it again and change it under Settings.</string>
+    <string name="link_elsewhere">Your ngrok account is already in use on another device. Close it there. Trying again…</string>
+    <string name="link_error">ngrok reports a problem (%1$s). Trying again…</string>
+    <string name="link_unsupported">The connection part of the app doesn\'t work on this phone\'s processor.</string>
+
     <!-- Setup -->
     <string name="setup_title">Set up</string>
-    <string name="setup_key_title">Add your Claude API key</string>
-    <string name="setup_key_text">You get one from Anthropic and pay for what you use. It is separate from a Claude Pro or Max plan.</string>
-    <string name="setup_key_button">Add key</string>
     <string name="setup_control_title">Turn on phone control</string>
     <string name="setup_control_text">In the list that opens, tap Phone Pilot and switch it on. On some phones it is under Installed apps or Downloaded apps.</string>
     <string name="setup_control_button">Turn on</string>
     <string name="setup_blocked_text">Does Android say it is a restricted setting? Open App info, tap the three dots at the top right, then Allow restricted settings. Then turn it on again.</string>
     <string name="setup_blocked_button">App info</string>
+    <string name="setup_address_title">Give the phone an address</string>
+    <string name="setup_address_text">Claude reaches this phone through ngrok, a free service. You make a free account there and paste one code here.</string>
+    <string name="setup_address_button">Get address</string>
+    <string name="setup_claude_title">Add this phone to Claude</string>
+    <string name="setup_claude_text">You paste the address and a key into your Claude account. You do this only once.</string>
+    <string name="setup_claude_button">Show me how</string>
     <string name="setup_alerts_title">Allow notifications</string>
     <string name="setup_alerts_text">So you hear when Claude has a question or is finished. Optional.</string>
     <string name="setup_alerts_button">Allow</string>
@@ -42,68 +66,81 @@
     <string name="done">Done</string>
     <string name="not_done">Not done yet</string>
 
-    <!-- API key -->
-    <string name="key_title">Claude API key</string>
-    <string name="key_steps">1. Open the key page and sign in or make an account.\n2. Under Billing, add some credit.\n3. Under API keys, tap Create key. If it asks how to connect, choose Somewhere else. For Scope, choose a workspace such as Default, not Organization.\n4. Copy the key and paste it here.</string>
-    <string name="key_open">Open key page</string>
-    <string name="key_hint">Paste your key</string>
-    <string name="key_save">Save</string>
-    <string name="key_checking">Checking the key…</string>
-    <string name="key_empty">Paste your key first.</string>
-    <string name="key_save_anyway">Save anyway</string>
-    <string name="key_saved">The key works and is saved.</string>
+    <!-- ngrok -->
+    <string name="token_title">Your ngrok code</string>
+    <string name="token_steps">1. Open the ngrok page and make a free account. Signing in with Google is quickest.\n2. Copy the code under Your Authtoken. If you land on another page, tap the button here again.\n3. Come back and paste it here.</string>
+    <string name="token_open">Open ngrok page</string>
+    <string name="token_hint">Paste your authtoken</string>
+    <string name="token_save">Save</string>
+    <string name="token_empty">Paste the code first.</string>
+    <string name="token_wrong">This is too short. Copy the whole authtoken.</string>
     <string name="cancel">Cancel</string>
 
+    <!-- Adding the phone to Claude -->
+    <string name="connect_title">Add this phone to Claude</string>
+    <string name="connect_intro">You do this once. If the page is hard to use on the phone, do it on a computer and type the address and key there.</string>
+    <string name="connect_1_title">1. Open Claude\'s connector page</string>
+    <string name="connect_1_text">It is at claude.ai/customize/connectors. Sign in with your Claude account.</string>
+    <string name="connect_open">Open page</string>
+    <string name="connect_2_title">2. Add a custom connector</string>
+    <string name="connect_2_text">Tap Add, then Add custom connector. Paste this address as the server URL and tap Continue.</string>
+    <string name="connect_3_title">3. Paste the key</string>
+    <string name="connect_3_text">For Sign-in method choose API key and paste this key. For Send as choose Authorization: Bearer. Then tap Add.</string>
+    <string name="connect_4_title">4. Let Claude work without stopping</string>
+    <string name="connect_4_text">Open Phone Pilot in your list of connectors and set its tool permissions to Always allow. Otherwise Claude waits in its own app before every tap. Phone Pilot still asks you here before Claude sends, buys or deletes something.</string>
+    <string name="connect_no_address">Still waiting for the address…</string>
+    <string name="connect_waiting">Waiting for Claude…</string>
+    <string name="connect_met">Claude has found this phone.</string>
+    <string name="copy">Copy</string>
+    <string name="copied">Copied</string>
+
     <!-- Settings -->
-    <string name="settings_key_none">No key added</string>
-    <string name="settings_key_ends">Saved, ends in %1$s</string>
+    <string name="settings_connection">Connection to Claude</string>
+    <string name="settings_token_none">No ngrok code added</string>
+    <string name="settings_token_ends">ngrok code saved, ends in %1$s</string>
     <string name="settings_change">Change</string>
     <string name="settings_remove">Remove</string>
-    <string name="settings_model">Claude model</string>
-    <string name="model_opus">Opus 5.6: most dependable. Roughly 20 cents for a 10-step task.</string>
-    <string name="model_sonnet">Sonnet 5.6: about half the price of Opus.</string>
-    <string name="model_haiku">Haiku 5.5: roughly 1 cent for a 10-step task, but makes more mistakes.</string>
+    <string name="settings_details">Address and key</string>
+    <string name="new_key">New key</string>
+    <string name="new_key_text">Claude can\'t reach this phone any more until you remove the connector in Claude and add it again with the new key.</string>
     <string name="settings_safety">Safety</string>
+    <string name="settings_start">Ask before Claude starts</string>
+    <string name="settings_start_text">When Claude wants to use this phone, you first tap Allow here. It then lasts until 10 minutes after its last step. Tasks you send from this app start without asking.</string>
     <string name="settings_ask">Ask before final steps</string>
     <string name="settings_ask_text">Claude asks you before it sends, calls, buys, installs or deletes something, or gives an app a permission. Leave this on unless you are watching.</string>
-    <string name="settings_steps">Check in with me</string>
-    <string name="settings_steps_choice">After %1$d steps</string>
-    <string name="settings_busy">Stop the running task to change settings.</string>
+    <string name="settings_busy">Stop Claude to change settings.</string>
     <string name="settings_about">Good to know</string>
-    <string name="settings_about_text">To stop Claude: tap the red Stop button, press volume down, or turn off the screen.\n\nWhile a task runs, pictures of your screen are sent to Anthropic. Close anything you don\'t want seen before you start. Anthropic keeps API data for 30 days with these models.\n\nIf Claude declines a harmless task, another Claude model may take over.\n\nClaude never types into password fields. It will ask you to do that part.\n\nPhone Pilot is not made by Anthropic. Version %1$s.</string>
+    <string name="settings_about_text">To stop Claude: tap the red Stop button, press volume down, or turn off the screen.\n\nClaude works on your own Claude plan. What it does on this phone counts towards your plan\'s usage limits.\n\nWhile Claude uses the phone, pictures of your screen go through ngrok to your Claude account and become part of that chat. Close anything you don\'t want seen before you start.\n\nClaude never types into password fields. It will ask you to do that part.\n\nPhone Pilot is not made by Anthropic or ngrok. Version %1$s.</string>
 
-    <!-- While a task runs -->
+    <!-- While Claude uses the phone -->
     <string name="status_starting">Starting…</string>
     <string name="status_thinking">Thinking…</string>
     <string name="status_waiting">Claude has a question. Tap to see it.</string>
+    <string name="card_start">Claude wants to use this phone</string>
+    <string name="start_question">It will see your screen, and tap and type for you. You can stop it at any time with the Stop button or the volume-down key.</string>
     <string name="card_question">Claude asks</string>
     <string name="card_approve">Allow Claude to do this?</string>
     <string name="card_hand_over">Your turn</string>
-    <string name="card_keep_going">Still working</string>
     <string name="card_result">Claude</string>
+    <string name="open_claude">Open Claude</string>
     <string name="hand_over_title">Android wants your own finger for this: “%1$s”\n\nTap what you want on the screen. Claude goes on by itself after that.</string>
     <string name="hand_over">Android wants your own finger for this window.\n\nTap what you want on the screen. Claude goes on by itself after that.</string>
-    <string name="keep_going_question">That was %1$d steps and the task isn\'t finished. Should Claude keep going?</string>
-    <string name="keep_going">Keep going</string>
-    <string name="stop_here">Stop here</string>
     <string name="allow">Allow</string>
     <string name="dont_allow">Don\'t allow</string>
     <string name="reply_hint">Type a reply</string>
     <string name="send_reply">Send reply</string>
     <string name="hide">Hide</string>
-    <string name="stop_task">Stop task</string>
-    <string name="problem_disconnected">Android has lost touch with Phone Pilot. Switch phone control off and on again under Settings &gt; Accessibility &gt; Phone Pilot, then try again.</string>
+    <string name="stop_task">Stop</string>
     <string name="stopped">Stopped.</string>
     <string name="stopped_volume_key">Stopped with the volume-down key.</string>
     <string name="stopped_screen_off">Stopped because the screen was turned off.</string>
     <string name="stopped_service_off">Stopped because phone control was switched off.</string>
 
     <!-- Notifications -->
-    <string name="channel_working">Running task</string>
+    <string name="channel_working">Claude is using the phone</string>
     <string name="channel_attention">Questions and results</string>
     <string name="alert_working">Claude is using your phone</string>
     <string name="alert_working_text">Press volume down to stop.</string>
     <string name="alert_question">Claude has a question</string>
     <string name="alert_finished">Claude is finished</string>
-    <string name="alert_problem">Claude had to stop</string>
 </resources>

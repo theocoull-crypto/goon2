@@ -20,6 +20,7 @@ import android.view.inputmethod.EditorInfo
 import androidx.annotation.RequiresApi
 import app.phonepilot.Pilot
 import app.phonepilot.R
+import app.phonepilot.connector.Link
 import app.phonepilot.ui.Overlay
 import java.util.concurrent.Executors
 import kotlin.coroutines.resume
@@ -57,10 +58,16 @@ class PilotService : AccessibilityService() {
     private val screenEvents = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
-                Intent.ACTION_SCREEN_OFF -> Pilot.onScreenOff()
+                Intent.ACTION_SCREEN_OFF -> {
+                    Pilot.onScreenOff()
+                    Link.onScreen(false)
+                }
                 Intent.ACTION_USER_PRESENT -> Pilot.onUnlocked()
-                // Without a lock screen, or just after the screen went off, nobody has to unlock anything.
-                Intent.ACTION_SCREEN_ON -> if (!isLocked()) Pilot.onUnlocked()
+                Intent.ACTION_SCREEN_ON -> {
+                    Link.onScreen(true)
+                    // Without a lock screen, or just after the screen went off, nobody has to unlock anything.
+                    if (!isLocked()) Pilot.onUnlocked()
+                }
             }
         }
     }
@@ -78,6 +85,7 @@ class PilotService : AccessibilityService() {
             Context.RECEIVER_NOT_EXPORTED.takeIf { android.os.Build.VERSION.SDK_INT >= 33 } ?: 0,
         )
         _current.value = this
+        Link.onScreen(getSystemService(PowerManager::class.java).isInteractive)
     }
 
     override fun onUnbind(intent: Intent?): Boolean {

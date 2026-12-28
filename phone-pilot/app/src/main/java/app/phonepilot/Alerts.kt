@@ -37,8 +37,6 @@ class Alerts(private val context: Context) {
 
     fun showFinished(text: String) = show(builder(ATTENTION, R.string.alert_finished, text).setAutoCancel(true))
 
-    fun showProblem(text: String) = show(builder(ATTENTION, R.string.alert_problem, text).setAutoCancel(true))
-
     fun clear() = manager.cancel(ID)
 
     /** Removes what is left of a task that was cut off because the app itself was. Results stay until they are read. */

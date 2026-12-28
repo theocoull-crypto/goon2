@@ -8,10 +8,9 @@ data class Dimensions(val width: Int, val height: Int)
 /**
  * Picks the size screenshots are sent at.
  *
- * The API rejects computer-use screenshots that are over its limits instead of shrinking them, and Claude answers with
- * coordinates in the picture it was given, so the app has to choose the size and convert the coordinates back.
- * The limits here are below the API's own (2576 px and 4784 tokens): phone text is still easy to read at this size and
- * each step is cheaper, faster and uses less mobile data.
+ * Pictures over a model's limits are shrunk on the way to Claude, and Claude answers with coordinates in the picture it
+ * was given. At this size every model takes them as they are, so the coordinates can be converted back. Phone text is
+ * still easy to read, and each step is faster and uses less mobile data than at full size.
  */
 object ImageFit {
     private const val PATCH = 28

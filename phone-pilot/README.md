@@ -1,23 +1,31 @@
 # Phone Pilot
 
-An Android app that lets Claude use your phone. You type a task, such as "set an alarm for 7:30 tomorrow". Claude looks
-at the screen, taps, swipes, types and opens apps until it is done, much like Claude's computer use on a PC.
+An Android app that lets Claude use your phone. You ask Claude something like "set an alarm for 7:30 tomorrow on my
+phone". Claude looks at the phone's screen, taps, swipes, types and opens apps until it is done, much like Claude's
+computer use on a PC.
 
-![You type a task, Claude does it with a Stop button always in view, and it asks before it sends a message](docs/screens.png)
+It works with **your own Claude account**. There is no API key and no extra bill: your normal Claude app does the
+thinking, and Phone Pilot is the connector that lets it reach the phone.
 
-**Download: [dist/PhonePilot-1.0.apk](dist/PhonePilot-1.0.apk)** (Android 11 or newer)
+![Claude asks before it starts, works with a Stop button always in view, and shows the result](docs/screens.png)
 
-This is an unofficial app. It is not made by Anthropic.
+**Download: [dist/PhonePilot-2.0.apk](dist/PhonePilot-2.0.apk)** (Android 11 or newer)
+
+This is an unofficial app. It is not made by Anthropic or ngrok.
 
 ## What you need
 
 - An Android phone with Android 11 or newer.
-- A Claude **API key**. You pay Anthropic for what you use, and it is separate from a Claude Pro or Max plan.
+- A Claude account. Custom connectors work on every plan. The free plan allows one connector and has low usage limits, and
+  using a phone takes many steps, so a paid plan is much more useful.
+- A free [ngrok](https://ngrok.com) account. ngrok gives your phone the internet address that Claude needs to reach it.
 
 ## Install
 
 1. Open the APK file on your phone.
 2. If Android asks, allow your browser or file app to install unknown apps, then go back and tap **Install**.
+
+If you had version 1, just install this one over it.
 
 Google makes installing an app like this hard on purpose, because scammers also like apps that can operate a whole phone.
 Depending on your phone and country you may see one of these:
@@ -29,50 +37,58 @@ Depending on your phone and country you may see one of these:
 - **The developer isn't verified** (Brazil, Indonesia, Singapore and Thailand since 30 September 2026, everywhere during
   2027): use the [advanced flow](https://developer.android.com/developer-verification) in Android's Developer options.
 
-If you have a computer and a cable, `adb install PhonePilot-1.0.apk` gets around all three.
+If you have a computer and a cable, `adb install PhonePilot-2.0.apk` gets around all three.
 
 ## Set up
 
-The app's first screen walks you through this.
+The app's first screen walks you through this. You do it once.
 
-1. **Add your Claude API key.** Go to [platform.claude.com](https://platform.claude.com/keys/api-keys), add some credit
-   under Billing, and create a key. If you are asked how to connect, choose *Somewhere else*. For *Scope*, choose a
-   workspace such as *Default*, not *Organization*. Copy the key and paste it in the app.
-2. **Turn on phone control.** Tap **Turn on**, find Phone Pilot in the list (on some phones under *Installed apps* or
+1. **Turn on phone control.** Tap **Turn on**, find Phone Pilot in the list (on some phones under *Installed apps* or
    *Downloaded apps*), and switch it on.
    If Android says this is a *restricted setting*: tap **App info** in Phone Pilot, tap the three dots at the top right,
    choose **Allow restricted settings**, and switch it on again. The option only appears after the first attempt.
-3. **Allow notifications**, if you want to hear when Claude has a question or is finished.
+2. **Give the phone an address.** Tap **Get address**, make a free ngrok account, copy the code under
+   [Your Authtoken](https://dashboard.ngrok.com/get-started/your-authtoken) and paste it in the app.
+3. **Add the phone to Claude.** Tap **Show me how**. In short:
+   - Open [claude.ai/customize/connectors](https://claude.ai/customize/connectors) in the browser, on the phone or on a
+     computer. Tap **Add**, then **Add custom connector**.
+   - Paste the address from the app and continue. Choose **API key** as the sign-in method, paste the key from the app, and
+     send it as **Authorization: Bearer**. "API key" is only what Claude's page calls it: this one is made up by Phone
+     Pilot and costs nothing.
+   - Open the new connector and set its tool permissions to **Always allow**. Otherwise Claude waits for you in its own app
+     before every single tap.
+4. **Allow notifications**, if you want to hear when Claude has a question or is finished.
 
 ## Use
 
-Type what you want and tap **Start**. A small box shows what Claude is doing. You can drag it out of the way.
+Ask Claude in a chat, in the app or at claude.ai: "Use Phone Pilot to turn on dark mode on my phone." Or type the task in
+Phone Pilot and tap **Send to Claude**, which opens Claude with your task filled in.
+
+The phone must be unlocked. When Claude wants to start, the phone asks you first. Then a small box shows what Claude is
+doing. You can drag it out of the way.
 
 **To stop Claude at any time:** tap the red **Stop** button, press **volume down**, or turn off the screen.
 
 Claude asks you before it sends, calls, buys, installs or deletes something, or gives an app a permission. It never
 types into password fields and hands those steps to you. On Android 16 and later, only your own finger can answer
-Android's permission questions, so a card then says that it is your turn. When Claude is finished, you can reply to go on
-with the same conversation.
+Android's permission questions, so a card then says that it is your turn.
 
 Things that work well: finding and changing settings, looking things up, filling in forms, moving information from one
 app to another. It is slower than doing it yourself, and it can make mistakes, so keep an eye on anything that matters.
-
-## Cost and data use
-
-Rough estimates for a task of 10 steps: about 20 cents with Opus 5.6 (the default), 10 cents with Sonnet 5.6 and 1 cent
-with Haiku 5.5. Long tasks cost more per step. The app shows a running estimate, and you can set a spending limit in the
-Anthropic console.
-
-Every request sends the pictures so far again, so the data adds up: roughly 3 to 10 MB for a task of 10 steps and 30 to
-80 MB for one of 30. Use Wi-Fi for long tasks.
+Every step counts towards your Claude plan's usage limits, and every picture stays in the chat, so start a new chat for a
+new task.
 
 ## Privacy and safety
 
-- While a task runs, pictures of your screen and the text on it go to Anthropic, with your own API key, and nowhere
-  else. Close anything you don't want seen before you start. Anthropic keeps API data for 30 days with these models.
-- While no task runs, the app does nothing: it takes no pictures and gets no information about the screen.
-- The API key is encrypted on the phone and left out of backups. Conversations are not saved.
+- While Claude uses the phone, pictures of your screen and the text on it go through ngrok to your Claude account, and
+  become part of that chat. Close anything you don't want seen before you start.
+- While Claude isn't using it, the app does nothing: it takes no pictures and gets no information about the screen.
+- The address is public, but it only answers to the key, which is made on your phone and known only to your Claude
+  account. Whoever has both could ask to use the phone, and you would then see the question on the screen. If you ever
+  shared them by mistake, tap **New key** under Settings.
+- The phone is only connected while the screen is on and phone control is on. The switch at the top of the app
+  disconnects it completely.
+- The key and the ngrok code are encrypted on the phone and left out of backups.
 - Text on the screen, such as a message or web page, could try to trick Claude into doing something. Claude is told to
   ignore such instructions, and the app asks you before buttons like Send, Pay or Delete. That check goes by English
   button names, so be more careful if your phone uses another language. Don't leave Claude alone with banking apps.
@@ -81,6 +97,12 @@ Every request sends the pictures so far again, so the data adds up: roughly 3 to
 
 ## If something doesn't work
 
+- **Claude says that it can't reach the connector:** unlock the phone and open Phone Pilot. The card at the top has to
+  say **Ready for Claude**.
+- **Claude doesn't use the phone:** in the chat, tap **+**, then **Connectors**, and switch Phone Pilot on. Mention it by
+  name: "Use Phone Pilot to…".
+- **Claude stops after every step:** set the connector's tool permissions to **Always allow**.
+- **Claude stops when you leave its app:** ask it from claude.ai on a computer instead, and watch the phone.
 - **"App not installed" when updating:** the new version was signed with another key. Uninstall the old one first.
 - **Phone control can't be switched on, even after allowing restricted settings:** Android's Advanced Protection mode
   blocks this kind of app. It only works with that mode off.
@@ -91,22 +113,28 @@ Every request sends the pictures so far again, so the data adds up: roughly 3 to
 
 ## For developers
 
-Kotlin, no server. The app talks to the Claude API with Anthropic's Java SDK and to the phone through an accessibility
-service.
+Kotlin, no server of its own. The app is an MCP server (Streamable HTTP, stateless) that listens on the phone itself.
+ngrok's Java SDK gives it a public address, and an accessibility service does what Claude asks.
 
 | Part | Where |
 |---|---|
-| Agent loop, prompt, tools, API requests | `app/src/main/java/app/phonepilot/claude` |
+| Web server, MCP, tools, tunnel | `app/src/main/java/app/phonepilot/connector` |
 | Screenshots, touches, typing, reading the screen | `app/src/main/java/app/phonepilot/phone` |
 | Screens and the status box | `app/src/main/java/app/phonepilot/ui` |
-| Stand-in Claude server for tests on an emulator | `tools` |
+| When Claude may do something, and Stop | `app/src/main/java/app/phonepilot/Pilot.kt` |
 
 ```sh
-./gradlew :app:testReleaseUnitTest    # logic tests, against a strict local stand-in for the API
+./gradlew :app:testReleaseUnitTest    # logic tests
 ./gradlew :app:assembleRelease        # needs a signing key, see app/build.gradle.kts
-./gradlew :app:installMock            # the same app, talking to tools/pretend_claude.py instead of Claude
-python3 tools/touch_check.py /tmp/t   # checks on an emulator that touches land where they are aimed
+adb forward tcp:8765 tcp:8765         # then any MCP client can use http://127.0.0.1:8765/mcp
 ```
 
-The mock version uses plain HTTP, so it can't show problems that only occur with HTTPS. Try the release version, too,
-before you give it to anyone.
+ngrok's native code only exists for ARM, so on an x86 emulator use an image that can translate ARM code, such as
+`system-images;android-34;google_apis;x86_64`. The build type `pretend` connects to a stand-in for ngrok's server in
+`tools/pretend-ngrok`, so that the whole way can be tested without an account:
+
+```sh
+cd tools/pretend-ngrok && ./run.sh    # makes a certificate, and waits for the app
+./gradlew :app:installPretend         # the same app, connecting to it. Any code of 20 characters will do
+curl http://127.0.0.1:8080/           # plays the public address
+```
